@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 820" width="1280" height="820" font-family="Manrope, Arial, sans-serif">
+  <rect width="1280" height="820" fill="#F8F7F3"/>
+  <!-- Header -->
+  <rect x="24" y="18" width="1232" height="74" rx="14" fill="#162231"/>
+  <text x="48" y="48" fill="#E66B68" font-size="12" font-weight="800" letter-spacing="1.5">LEVEL 2 · THIRD NORMAL FORM (3NF) RELATIONAL SCHEMA</text>
+  <text x="48" y="74" fill="#FFFFFF" font-size="22" font-weight="800">VELO VRMS — Logical Data Model (3NF LDM)</text>
+  <text x="1232" y="60" fill="#CBD5E1" font-size="12" text-anchor="end">Resolved M:N Junctions · PK / FK / UQ Keys · Zero Transitive Dependencies</text>
+
+  <!-- CLUSTER 1: IDENTITY -->
+  <rect x="24" y="110" width="602" height="320" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+  <rect x="24" y="110" width="602" height="32" rx="10" fill="#2563EB"/>
+  <text x="40" y="131" fill="#FFFFFF" font-size="12" font-weight="800">CLUSTER 1: IDENTITY &amp; PERSONAL</text>
+
+  <!-- users -->
+  <rect x="40" y="156" width="176" height="122" rx="8" fill="#F8FAFC" stroke="#2563EB"/>
+  <rect x="40" y="156" width="176" height="24" rx="6" fill="#DBEAFE"/>
+  <text x="50" y="172" fill="#1D4ED8" font-size="12" font-weight="800">users</text>
+  <text x="50" y="196" fill="#0F172A" font-size="11">PK  id</text>
+  <text x="50" y="213" fill="#B45309" font-size="11">FK  location_id -&gt; locations</text>
+  <text x="50" y="230" fill="#6D28D9" font-size="11">UQ  email</text>
+  <text x="50" y="247" fill="#475569" font-size="11">    name, password_hash</text>
+  <text x="50" y="264" fill="#475569" font-size="11">    account_status</text>
+
+  <!-- user_roles + roles -->
+  <rect x="234" y="156" width="176" height="106" rx="8" fill="#F8FAFC" stroke="#2563EB"/>
+  <rect x="234" y="156" width="176" height="24" rx="6" fill="#DBEAFE"/>
+  <text x="244" y="172" fill="#1D4ED8" font-size="12" font-weight="800">user_roles (M:N)</text>
+  <text x="244" y="196" fill="#0F172A" font-size="11">PK,FK user_id -&gt; users</text>
+  <text x="244" y="213" fill="#0F172A" font-size="11">PK,FK role_id -&gt; roles</text>
+  <text x="244" y="230" fill="#B45309" font-size="11">FK    assigned_by</text>
+  <text x="244" y="247" fill="#64748B" font-size="10">Resolves Account M:N Role</text>
+
+  <!-- customer_profiles -->
+  <rect x="428" y="156" width="182" height="122" rx="8" fill="#F8FAFC" stroke="#2563EB"/>
+  <rect x="428" y="156" width="182" height="24" rx="6" fill="#DBEAFE"/>
+  <text x="438" y="172" fill="#1D4ED8" font-size="12" font-weight="800">customer_profiles</text>
+  <text x="438" y="196" fill="#0F172A" font-size="11">PK    id</text>
+  <text x="438" y="213" fill="#B45309" font-size="11">FK,UQ user_id (1:1)</text>
+  <text x="438" y="230" fill="#6D28D9" font-size="11">UQ    drivers_license_no</text>
+  <text x="438" y="247" fill="#475569" font-size="11">      license_expiry_date</text>
+  <text x="438" y="264" fill="#475569" font-size="11">      emergency_contact</text>
+
+  <!-- customer_eligibility_verifications -->
+  <rect x="40" y="294" width="570" height="120" rx="8" fill="#F8FAFC" stroke="#2563EB"/>
+  <rect x="40" y="294" width="570" height="24" rx="6" fill="#DBEAFE"/>
+  <text x="50" y="310" fill="#1D4ED8" font-size="12" font-weight="800">customer_eligibility_verifications (Senior Citizen RA 9994 / PWD RA 10754)</text>
+  <text x="50" y="336" fill="#0F172A" font-size="11">PK id   |   FK user_id -&gt; users   |   UQ (eligibility_type, id_number)   |   issuing_authority</text>
+  <text x="50" y="356" fill="#475569" font-size="11">verification_status (pending / verified / rejected / expired)   |   FK verified_by -&gt; users   |   verified_at</text>
+  <text x="50" y="384" fill="#64748B" font-size="10">3NF Note: Extracted from users so staff/admin rows carry no NULL license or OSCA/NCDA fields.</text>
+
+  <!-- CLUSTER 2: FLEET -->
+  <rect x="652" y="110" width="604" height="320" rx="14" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+  <rect x="652" y="110" width="604" height="32" rx="10" fill="#059669"/>
+  <text x="668" y="131" fill="#FFFFFF" font-size="12" font-weight="800">CLUSTER 2: FLEET &amp; BUSINESS ASSETS (3NF LOOKUPS)</text>
+
+  <rect x="668" y="156" width="176" height="108" rx="8" fill="#F8FAFC" stroke="#059669"/>
+  <rect x="668" y="156" width="176" height="24" rx="6" fill="#D1FAE5"/>
+  <text x="678" y="172" fill="#047857" font-size="12" font-weight="800">vehicle_makes</text>
+  <text x="678" y="196" fill="#0F172A" font-size="11">PK  id</text>
+  <text x="678" y="213" fill="#6D28D9" font-size="11">UQ  name (Toyota, Ford...)</text>
+  <text x="678" y="230" fill="#475569" font-size="11">    country_of_origin</text>
+  <text x="678" y="247" fill="#64748B" font-size="10">1:N -&gt; vehicle_models</text>
+
+  <rect x="862" y="156" width="184" height="108" rx="8" fill="#F8FAFC" stroke="#059669"/>
+  <rect x="862" y="156" width="184" height="24" rx="6" fill="#D1FAE5"/>
+  <text x="872" y="172" fill="#047857" font-size="12" font-weight="800">vehicle_models</text>
+  <text x="872" y="196" fill="#0F172A" font-size="11">PK  id</text>
+  <text x="872" y="213" fill="#B45309" font-size="11">FK  make_id -&gt; makes</text>
+  <text x="872" y="230" fill="#B45309" font-size="11">FK  category_id -&gt; categories</text>
+  <text x="872" y="247" fill="#475569" font-size="11">UQ  name, default_seats</text>
+
+  <rect x="1064" y="156" width="176" height="108" rx="8" fill="#F8FAFC" stroke="#059669"/>
+  <rect x="1064" y="156" width="176" height="24" rx="6" fill="#D1FAE5"/>
+  <text x="1074" y="172" fill="#047857" font-size="11" font-weight="800">transmission &amp; fuel</text>
+  <text x="1074" y="196" fill="#0F172A" font-size="11">PK  id</text>
+  <text x="1074" y="213" fill="#6D28D9" font-size="11">UQ  code, label</text>
+  <text x="1074" y="230" fill="#475569" font-size="11">    surcharge_per_liter</text>
+  <text x="1074" y="247" fill="#64748B" font-size="10">1:N -&gt; vehicles</text>
+
+  <rect x="668" y="280" width="572" height="134" rx="8" fill="#F8FAFC" stroke="#059669"/>
+  <rect x="668" y="280" width="572" height="24" rx="6" fill="#D1FAE5"/>
+  <text x="678" y="296" fill="#047857" font-size="12" font-weight="800">vehicles (Physical Asset) &amp; maintenance (1:N)</text>
+  <text x="678" y="322" fill="#0F172A" font-size="11">PK id   |   FK model_id   |   FK transmission_type_id   |   FK fuel_type_id   |   FK current_location_id -&gt; locations</text>
+  <text x="678" y="342" fill="#475569" font-size="11">UQ plate_number   |   daily_rate   |   mileage   |   status (operational / maintenance / retired)   |   image (local path)</text>
+  <text x="678" y="366" fill="#047857" font-size="11">maintenance: PK id | FK vehicle_id -&gt; vehicles | start_date, end_date | maintenance_status | cost</text>
+  <text x="678" y="394" fill="#64748B" font-size="10">3NF Note: Eliminates transitive dependency brand -&gt; model -&gt; category/specs.</text>
+
+  <!-- CLUSTER 3: OPERATIONS -->
+  <rect x="24" y="454" width="602" height="342" rx="14" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+  <rect x="24" y="454" width="602" height="32" rx="10" fill="#D97706"/>
+  <text x="40" y="475" fill="#FFFFFF" font-size="12" font-weight="800">CLUSTER 3: OPERATIONS &amp; TRANSACTIONS</text>
+
+  <rect x="40" y="502" width="276" height="138" rx="8" fill="#F8FAFC" stroke="#D97706"/>
+  <rect x="40" y="502" width="276" height="24" rx="6" fill="#FEF3C7"/>
+  <text x="50" y="518" fill="#B45309" font-size="12" font-weight="800">reservations</text>
+  <text x="50" y="542" fill="#0F172A" font-size="11">PK  id   |   UQ reference_number</text>
+  <text x="50" y="560" fill="#B45309" font-size="11">FK  customer_id -&gt; users</text>
+  <text x="50" y="578" fill="#B45309" font-size="11">FK  vehicle_id -&gt; vehicles</text>
+  <text x="50" y="596" fill="#B45309" font-size="11">FK  pickup_location_id, return_location_id</text>
+  <text x="50" y="614" fill="#475569" font-size="11">    subtotal, vat, vat_exempt, discount, final_total</text>
+  <text x="50" y="630" fill="#475569" font-size="11">    status, protection_tier, security_deposit</text>
+
+  <rect x="334" y="502" width="276" height="138" rx="8" fill="#F8FAFC" stroke="#D97706"/>
+  <rect x="334" y="502" width="276" height="24" rx="6" fill="#FEF3C7"/>
+  <text x="344" y="518" fill="#B45309" font-size="12" font-weight="800">rentals / pickup_records / return_records</text>
+  <text x="344" y="542" fill="#0F172A" font-size="11">PK    id</text>
+  <text x="344" y="560" fill="#B45309" font-size="11">FK,UQ reservation_id -&gt; reservations (1:1)</text>
+  <text x="344" y="578" fill="#475569" font-size="11">      picked_up_at, due_at, returned_at</text>
+  <text x="344" y="596" fill="#475569" font-size="11">      odometer_out / odometer_in</text>
+  <text x="344" y="614" fill="#475569" font-size="11">      fuel_level_out / fuel_level_in</text>
+  <text x="344" y="630" fill="#B45309" font-size="11">FK    inspected_by -&gt; users</text>
+
+  <rect x="40" y="656" width="570" height="122" rx="8" fill="#F8FAFC" stroke="#D97706"/>
+  <rect x="40" y="656" width="570" height="24" rx="6" fill="#FEF3C7"/>
+  <text x="50" y="672" fill="#B45309" font-size="12" font-weight="800">payments, payment_receipts &amp; damage_reports</text>
+  <text x="50" y="698" fill="#0F172A" font-size="11">payments: PK id | FK reservation_id -&gt; reservations | amount | method | paid_at</text>
+  <text x="50" y="718" fill="#0F172A" font-size="11">payment_receipts: PK id | FK,UQ payment_id -&gt; payments | UQ receipt_number</text>
+  <text x="50" y="738" fill="#0F172A" font-size="11">damage_reports: PK id | FK rental_id -&gt; rentals | description | estimated_cost | status</text>
+  <text x="50" y="762" fill="#64748B" font-size="10">3NF Note: Separates pre-booking reservations, active turnover, damages, and multi-tender settlements.</text>
+
+  <!-- CLUSTER 4: PRICING & PROMOTIONS -->
+  <rect x="652" y="454" width="604" height="342" rx="14" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2"/>
+  <rect x="652" y="454" width="604" height="32" rx="10" fill="#7C3AED"/>
+  <text x="668" y="475" fill="#FFFFFF" font-size="12" font-weight="800">CLUSTER 4: PRICING &amp; PROMOTIONS (PHILIPPINE ENGINE)</text>
+
+  <rect x="668" y="502" width="278" height="138" rx="8" fill="#F8FAFC" stroke="#7C3AED"/>
+  <rect x="668" y="502" width="278" height="24" rx="6" fill="#EDE9FE"/>
+  <text x="678" y="518" fill="#6D28D9" font-size="12" font-weight="800">discount_types &amp; discount_rules</text>
+  <text x="678" y="542" fill="#0F172A" font-size="11">PK  id   |   FK discount_type_id -&gt; types</text>
+  <text x="678" y="560" fill="#475569" font-size="11">    name, calculation_mode, discount_value</text>
+  <text x="678" y="578" fill="#475569" font-size="11">    vat_exempt_eligible (12% PH VAT)</text>
+  <text x="678" y="596" fill="#475569" font-size="11">    min_rental_days (7d / 30d tiers)</text>
+  <text x="678" y="614" fill="#475569" font-size="11">    is_stackable, priority, is_active</text>
+
+  <rect x="962" y="502" width="278" height="138" rx="8" fill="#F8FAFC" stroke="#7C3AED"/>
+  <rect x="962" y="502" width="278" height="24" rx="6" fill="#EDE9FE"/>
+  <text x="972" y="518" fill="#6D28D9" font-size="12" font-weight="800">holiday_calendar &amp; promo_codes</text>
+  <text x="972" y="542" fill="#0F172A" font-size="11">holiday_calendar: PK id | FK discount_rule_id</text>
+  <text x="972" y="560" fill="#475569" font-size="11">    holiday_name, promo_start_date, end_date</text>
+  <text x="972" y="588" fill="#0F172A" font-size="11">promo_codes: PK id | UQ code</text>
+  <text x="972" y="606" fill="#B45309" font-size="11">    FK discount_rule_id -&gt; discount_rules</text>
+  <text x="972" y="624" fill="#475569" font-size="11">    max_redemptions, current_redemptions</text>
+
+  <rect x="668" y="656" width="572" height="122" rx="8" fill="#F8FAFC" stroke="#7C3AED"/>
+  <rect x="668" y="656" width="572" height="24" rx="6" fill="#EDE9FE"/>
+  <text x="678" y="672" fill="#6D28D9" font-size="12" font-weight="800">reservation_discounts (Resolves Reservation M:N Discount Rule + Immutable Snapshot)</text>
+  <text x="678" y="698" fill="#0F172A" font-size="11">PK id | FK reservation_id -&gt; reservations | FK discount_rule_id -&gt; discount_rules | FK promo_code_id</text>
+  <text x="678" y="718" fill="#B45309" font-size="11">FK eligibility_verification_id -&gt; customer_eligibility_verifications</text>
+  <text x="678" y="738" fill="#475569" font-size="11">snapshot_rule_name | snapshot_rate | computed_discount_amount | computed_vat_exemption</text>
+  <text x="678" y="762" fill="#64748B" font-size="10">3NF Note: Freezes exact PHP savings at checkout so past receipts remain accurate if rules change later.</text>
+</svg>
