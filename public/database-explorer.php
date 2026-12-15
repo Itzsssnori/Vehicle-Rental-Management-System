@@ -247,7 +247,7 @@ $presetQueries = [
     <!-- LIVE SQL QUERY CONSOLE -->
     <section class="card" id="sql-console">
       <h2>Live SQL Query Console</h2>
-      <p class="card-sub">Click a preset presentation query below or type any read-only <code>SELECT</code> / <code>SHOW</code> / <code>DESCRIBE</code> statement to execute live against <code>vrms</code>.</p>
+      <p class="card-sub">Click a preset query below or type any read-only <code>SELECT</code> / <code>SHOW</code> / <code>DESCRIBE</code> statement to execute live against <code>vrms</code>.</p>
 
       <div class="preset-bar">
         <?php foreach ($presetQueries as $lbl => $q): ?>

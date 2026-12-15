@@ -13,7 +13,7 @@ ALTER TABLE customer_profiles
 ALTER TABLE customer_profiles
   ADD CONSTRAINT fk_cp_license_reviewer FOREIGN KEY IF NOT EXISTS (license_reviewed_by) REFERENCES users(id) ON DELETE SET NULL;
 
--- Pre-approve existing demo customers so live presentation bookings work immediately
+-- Pre-approve seeded customer accounts
 INSERT INTO customer_profiles (user_id, drivers_license_number, license_expiry_date, license_status, license_reviewed_by, license_reviewed_at)
 SELECT id, 'N01-24-008421', '2029-12-31', 'approved', 49, NOW()
 FROM users WHERE email = 'demo.customer@velo.local'
