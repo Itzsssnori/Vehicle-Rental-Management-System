@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->beginTransaction();
             try {
                 // Staff accounts are inserted with account_status = 'pending' awaiting administrator review
-                $stmt = $pdo->prepare("INSERT INTO users (name, email, password_hash, account_status, email_verified_at) VALUES (?, ?, ?, 'pending', NOW())");
+                $stmt = $pdo->prepare("INSERT INTO users (name, email, password_hash, account_status) VALUES (?, ?, ?, 'pending')");
                 $stmt->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT)]);
                 $userId = (int)$pdo->lastInsertId();
 
@@ -46,8 +46,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $assignment = $pdo->prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)');
                 $assignment->execute([$userId, $roleId]);
 
+                $token = issue_auth_token($pdo, $userId, 'email_verification', 24);
                 write_audit($pdo, $userId, 'staff_registered', 'users', $userId, 'Staff registration submitted with pending status.');
                 $pdo->commit();
+
+                deliver_auth_link('email verification', $email, app_url('/verify-email.php?token=' . urlencode($token)));
             } catch (Throwable $exception) {
                 if ($pdo->inTransaction()) {
                     $pdo->rollBack();

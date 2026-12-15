@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo = db();
             $pdo->beginTransaction();
             try {
-                $stmt = $pdo->prepare("INSERT INTO users (name, email, password_hash, account_status, email_verified_at) VALUES (?, ?, ?, 'approved', NOW())");
+                $stmt = $pdo->prepare("INSERT INTO users (name, email, password_hash, account_status) VALUES (?, ?, ?, 'approved')");
                 $stmt->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT)]);
                 $userId = (int)$pdo->lastInsertId();
                 $role = $pdo->prepare("SELECT id FROM roles WHERE name = 'customer' LIMIT 1");
@@ -37,8 +37,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $assignment = $pdo->prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)');
                 $assignment->execute([$userId, $roleId]);
+                $token = issue_auth_token($pdo, $userId, 'email_verification', 24);
                 write_audit($pdo, $userId, 'customer_registered', 'users', $userId, 'Public customer account created.');
                 $pdo->commit();
+                deliver_auth_link('email verification', $email, app_url('/verify-email.php?token=' . urlencode($token)));
             } catch (Throwable $exception) {
                 if ($pdo->inTransaction()) {
                     $pdo->rollBack();
@@ -47,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'The account could not be created. Please try again.';
             }
             if ($error === '') {
-                header('Location: /login.php?registered=1');
+                header('Location: /verify-email.php?sent=1');
                 exit;
             }
         }
@@ -84,7 +86,7 @@ include __DIR__ . '/../includes/header.php';
         <span class="alert-icon" aria-hidden="true">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
         </span>
-        <span>Your customer account is activated immediately upon registration. Staff accounts require administrator approval.</span>
+        <span>A verification email will be sent to your inbox before signing in. Staff accounts require administrator approval.</span>
       </div>
 
       <?php if ($error): ?>
@@ -179,6 +181,7 @@ include __DIR__ . '/../includes/header.php';
       <div class="auth-footer-links">
         <p>Already have an account? <a href="/login.php">Log in</a></p>
         <p class="secondary-help">Operations or fleet personnel? <a href="/staff-register.php">Register for staff approval</a></p>
+        <p class="secondary-help">Didn't receive verification email? <a href="/resend-verification.php">Resend link</a></p>
       </div>
     </section>
   </div>
