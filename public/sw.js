@@ -7,6 +7,7 @@ const CORE_ASSETS = [
   '/',
   '/vehicles.php',
   '/database-clusters.html',
+  '/assets/mermaid.min.js',
   '/assets/style.css',
   '/assets/offline-catalog.js',
   '/assets/img/vehicle-placeholder.svg',
