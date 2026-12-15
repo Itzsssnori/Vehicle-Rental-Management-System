@@ -356,6 +356,12 @@ include __DIR__ . '/../../includes/header.php';
                   </td>
                   <td>
                     <code style="font-weight:700;"><?= e($lq['drivers_license_number'] ?: 'Not provided') ?></code>
+                    <?php if (!empty($lq['license_expiry_date'])): ?>
+                      <?php $isLqExp = customer_license_is_expired($lq); ?>
+                      <span style="display:block; font-size:0.72rem; margin-top:2px; color:<?= $isLqExp ? '#b91c1c; font-weight:700;' : '#64748b;' ?>">
+                        <?= $isLqExp ? 'Expired: ' : 'Expires: ' ?><?= e($lq['license_expiry_date']) ?>
+                      </span>
+                    <?php endif; ?>
                   </td>
                   <td>
                     <?php if (!empty($lq['license_image_path'])): ?>
