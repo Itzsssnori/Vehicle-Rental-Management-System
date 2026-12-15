@@ -104,8 +104,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'upload_license') {
         $licNo = strtoupper(trim($_POST['drivers_license_number'] ?? ''));
         $licExp = trim($_POST['license_expiry_date'] ?? '');
-        if ($licNo === '') {
-            $licenseError = 'Enter your LTO Driver\'s License number.';
+        if ($licNo === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $licExp)) {
+            $licenseError = 'Enter your LTO Driver\'s License number and a valid expiry date.';
+        } elseif ($licExp < date('Y-m-d')) {
+            $licenseError = 'The expiry date entered is already expired. Please upload a valid, renewed Driver\'s License.';
         } else {
             $upload = save_uploaded_license_photo($_FILES['license_photo'] ?? []);
             if (!$upload['ok']) {
@@ -503,14 +505,18 @@ include __DIR__ . '/../../includes/header.php';
               </div>
               <?php
                 $lStat = $licenseProfile['license_status'] ?? 'unsubmitted';
-                $lBadge = match ($lStat) {
-                  'approved' => 'badge-success',
-                  'declined' => 'badge-danger',
-                  'pending'  => 'badge-warning',
+                $lExpired = customer_license_is_expired($licenseProfile);
+                $lExpiringSoon = customer_license_expiring_soon($licenseProfile, 30);
+                $lDisplayLabel = $lExpired ? 'Expired' : ucfirst($lStat);
+                $lBadge = match (true) {
+                  $lExpired => 'badge-danger',
+                  $lStat === 'approved' => 'badge-success',
+                  $lStat === 'declined' => 'badge-danger',
+                  $lStat === 'pending'  => 'badge-warning',
                   default    => 'badge-neutral',
                 };
               ?>
-              <span class="portal-badge <?= $lBadge ?>"><?= e(ucfirst($lStat)) ?></span>
+              <span class="portal-badge <?= $lBadge ?>"><?= e($lDisplayLabel) ?></span>
             </div>
 
             <?php if ($licenseMessage): ?>
@@ -520,18 +526,32 @@ include __DIR__ . '/../../includes/header.php';
               <div class="portal-alert-danger" style="margin-bottom:16px;"><span><?= e($licenseError) ?></span></div>
             <?php endif; ?>
 
-            <?php if ($lStat === 'approved'): ?>
+            <?php if ($lStat === 'approved' && !$lExpired): ?>
               <div style="padding:14px 16px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:10px; font-size:0.86rem; color:#065f46; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
                 <div>
                   <strong>Driver's License Approved — Ready to Rent:</strong>
                   License No: <code><?= e($licenseProfile['drivers_license_number'] ?: 'Verified') ?></code>
+                  <?php if (!empty($licenseProfile['license_expiry_date'])): ?>
+                    &middot; Expires: <strong><?= e($licenseProfile['license_expiry_date']) ?></strong>
+                  <?php endif; ?>
                 </div>
                 <?php if (!empty($licenseProfile['license_image_path'])): ?>
                   <a href="<?= e($licenseProfile['license_image_path']) ?>" target="_blank" style="color:#047857; font-weight:700; text-decoration:underline; font-size:0.8rem;">View Submitted Card</a>
                 <?php endif; ?>
               </div>
-            <?php else: ?>
-              <?php if ($lStat === 'declined'): ?>
+              <?php if ($lExpiringSoon): ?>
+                <div class="portal-alert-warning" style="margin-top:12px;">
+                  <span><strong>Renewal Reminder:</strong> Your Driver's License expires on <?= e($licenseProfile['license_expiry_date']) ?> (within 30 days). Upload your renewed LTO card below to avoid booking interruption.</span>
+                </div>
+              <?php endif; ?>
+            <?php endif; ?>
+
+            <?php if ($lStat !== 'approved' || $lExpired || $lExpiringSoon): ?>
+              <?php if ($lExpired): ?>
+                <div class="portal-alert-danger" style="margin-bottom:14px;">
+                  <span><strong>License Expired (<?= e($licenseProfile['license_expiry_date']) ?>):</strong> Booking is paused (browse-only) until you upload your renewed Driver's License card and an administrator approves it.</span>
+                </div>
+              <?php elseif ($lStat === 'declined'): ?>
                 <div class="portal-alert-danger" style="margin-bottom:14px;">
                   <span><strong>License Declined:</strong> <?= e($licenseProfile['license_decline_reason'] ?: 'Please upload a clearer photo of your valid Driver\'s License card.') ?> You may browse vehicles, but booking remains disabled until approved.</span>
                 </div>
@@ -551,8 +571,8 @@ include __DIR__ . '/../../includes/header.php';
                 </div>
 
                 <div class="settings-field-group">
-                  <label for="lic-expiry">Expiry Date (Optional)</label>
-                  <input id="lic-expiry" type="date" name="license_expiry_date" value="<?= e($licenseProfile['license_expiry_date'] ?? '') ?>">
+                  <label for="lic-expiry">License Expiry Date</label>
+                  <input id="lic-expiry" type="date" name="license_expiry_date" min="<?= date('Y-m-d') ?>" required value="<?= e($licenseProfile['license_expiry_date'] ?? '') ?>">
                 </div>
 
                 <div class="settings-field-group" style="grid-column:1 / -1;">

@@ -184,6 +184,22 @@ function save_uploaded_license_photo(array $file): array
     return ['ok' => true, 'path' => '/uploads/licenses/' . $filename];
 }
 
+function customer_license_is_expired(array $license): bool
+{
+    $exp = trim((string)($license['license_expiry_date'] ?? ''));
+    return $exp !== '' && $exp < date('Y-m-d');
+}
+
+function customer_license_expiring_soon(array $license, int $withinDays = 30): bool
+{
+    $exp = trim((string)($license['license_expiry_date'] ?? ''));
+    if ($exp === '' || $exp < date('Y-m-d')) {
+        return false;
+    }
+    $cutoff = date('Y-m-d', strtotime("+{$withinDays} days"));
+    return $exp <= $cutoff;
+}
+
 function customer_can_reserve(PDO $pdo, int $userId): bool
 {
     $account = $pdo->prepare('SELECT account_status, email_verified_at FROM users WHERE id = ?');
@@ -194,7 +210,7 @@ function customer_can_reserve(PDO $pdo, int $userId): bool
     }
 
     $license = customer_license_profile($pdo, $userId);
-    if (($license['license_status'] ?? 'unsubmitted') !== 'approved') {
+    if (($license['license_status'] ?? 'unsubmitted') !== 'approved' || customer_license_is_expired($license)) {
         return false;
     }
 

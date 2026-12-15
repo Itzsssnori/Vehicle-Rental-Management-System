@@ -730,8 +730,16 @@ include __DIR__ . '/../includes/header.php';
               </div>
               <button class="portal-btn-primary" type="submit" disabled style="height:40px; font-size:0.88rem;">Unavailable for Selected Dates</button>
             <?php elseif (current_user() && current_user()['role'] === 'customer' && !$canReserve): ?>
-              <?php $licStatus = $licenseProfile['license_status'] ?? 'unsubmitted'; ?>
-              <?php if ($licStatus === 'pending'): ?>
+              <?php
+                $licStatus = $licenseProfile['license_status'] ?? 'unsubmitted';
+                $licExpired = $licenseProfile ? customer_license_is_expired($licenseProfile) : false;
+              ?>
+              <?php if ($licExpired): ?>
+                <div class="portal-alert-danger" style="padding:10px 12px; font-size:0.82rem;">
+                  <span><strong>Driver's License Expired (<?= e($licenseProfile['license_expiry_date']) ?>):</strong> You may continue browsing, but please <a href="/customer/account-settings.php#license-verification" style="text-decoration:underline; font-weight:700;">upload your renewed Driver's License card</a> to unlock rentals.</span>
+                </div>
+                <button class="portal-btn-primary" type="submit" disabled style="height:40px; font-size:0.86rem; opacity:0.65;">License Expired (Browse Only)</button>
+              <?php elseif ($licStatus === 'pending'): ?>
                 <div class="portal-alert-warning" style="padding:10px 12px; font-size:0.82rem;">
                   <span><strong>Driver's License Pending Review:</strong> You can browse the fleet, but rental booking will unlock once an administrator approves your submitted license card.</span>
                 </div>

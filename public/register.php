@@ -13,11 +13,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['name'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $licenseNumber = strtoupper(trim($_POST['drivers_license_number'] ?? ''));
+    $licenseExpiry = trim($_POST['license_expiry_date'] ?? '');
     $password = $_POST['password'] ?? '';
     $confirmPassword = $_POST['confirm_password'] ?? '';
 
-    if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $licenseNumber === '' || strlen($password) < 8 || $password !== $confirmPassword) {
-        $error = 'Enter your name, valid email, Driver\'s License number, and matching passwords of at least 8 characters.';
+    if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $licenseNumber === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $licenseExpiry) || strlen($password) < 8 || $password !== $confirmPassword) {
+        $error = 'Enter your name, valid email, Driver\'s License number, valid expiry date, and matching passwords of at least 8 characters.';
+    } elseif ($licenseExpiry < date('Y-m-d')) {
+        $error = 'Your Driver\'s License is expired. Please register with a valid, non-expired LTO Driver\'s License.';
     } else {
         $stmt = db()->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
         $stmt->execute([$email]);
@@ -48,10 +51,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $assignment->execute([$userId, $roleId]);
 
                 $prof = $pdo->prepare(
-                    "INSERT INTO customer_profiles (user_id, drivers_license_number, license_image_path, license_status)
-                     VALUES (?, ?, ?, 'pending')"
+                    "INSERT INTO customer_profiles (user_id, drivers_license_number, license_expiry_date, license_image_path, license_status)
+                     VALUES (?, ?, ?, ?, 'pending')"
                 );
-                $prof->execute([$userId, $licenseNumber, $upload['path']]);
+                $prof->execute([$userId, $licenseNumber, $licenseExpiry, $upload['path']]);
 
                 $token = issue_auth_token($pdo, $userId, 'email_verification', 24);
                 write_audit($pdo, $userId, 'customer_registered', 'users', $userId, "Public customer account created with Driver's License {$licenseNumber} (pending review).");
@@ -146,6 +149,16 @@ include __DIR__ . '/../includes/header.php';
             <span>Driver's License Number (LTO)</span>
           </label>
           <input id="register-license-no" type="text" name="drivers_license_number" placeholder="e.g. N01-24-123456" maxlength="50" required value="<?= e($_POST['drivers_license_number'] ?? '') ?>" style="text-transform:uppercase;">
+        </div>
+
+        <div class="auth-field-group">
+          <label for="register-license-exp">
+            <span class="field-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </span>
+            <span>Driver's License Expiry Date</span>
+          </label>
+          <input id="register-license-exp" type="date" name="license_expiry_date" min="<?= date('Y-m-d') ?>" required value="<?= e($_POST['license_expiry_date'] ?? '') ?>">
         </div>
 
         <div class="auth-field-group">
