@@ -59,7 +59,7 @@ erDiagram
 - **`users`**: `id (PK)`, `location_id (FK -> locations)`, `name`, `email (UQ)`, `password_hash`, `account_status`
 - **`roles`**: `id (PK)`, `name (UQ)`
 - **`user_roles`** *(Resolves User M:N Role)*: `user_id (PK, FK -> users)`, `role_id (PK, FK -> roles)`, `assigned_by (FK -> users)`
-- **`customer_profiles`**: `id (PK)`, `user_id (FK, UQ -> users)`, `date_of_birth`, `drivers_license_number (UQ)`, `license_expiry_date`, `emergency_contact_name`, `emergency_contact_phone`
+- **`customer_profiles`**: `id (PK)`, `user_id (FK, UQ -> users)`, `date_of_birth`, `drivers_license_number (UQ)`, `license_expiry_date`, `license_image_path`, `license_status (unsubmitted/pending/approved/declined)`, `license_reviewed_by (FK -> users)`, `license_reviewed_at`, `license_decline_reason`, `emergency_contact_name`, `emergency_contact_phone`
 - **`customer_eligibility_verifications`**: `id (PK)`, `user_id (FK -> users)`, `eligibility_type (UQ)`, `id_number (UQ)`, `issuing_authority`, `expiry_date`, `verification_status`, `verified_by (FK -> users)`
 
 ### Cluster 2: Fleet & Business Assets

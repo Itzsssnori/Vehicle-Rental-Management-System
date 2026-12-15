@@ -485,14 +485,15 @@ Reservation }o--o{ Discount_Policy : "receives"</div>
           </article>
 
           <article class="entity-card">
-            <div class="entity-title"><code>customer_profiles</code><span>Personal &amp; License</span></div>
+            <div class="entity-title"><code>customer_profiles</code><span>License Onboarding</span></div>
             <ul class="col-list">
               <li><span class="col-name"><span class="key-badge k-pk">PK</span> id</span><span class="col-type">Identifier</span></li>
               <li><span class="col-name"><span class="key-badge k-fk">FK</span><span class="key-badge k-uq">UQ</span> user_id</span><span class="col-type">1:1 &rarr; users</span></li>
-              <li><span class="col-name">date_of_birth</span><span class="col-type">Date</span></li>
-              <li><span class="col-name"><span class="key-badge k-uq">UQ</span> drivers_license_number</span><span class="col-type">Text (Unique)</span></li>
-              <li><span class="col-name">license_expiry_date</span><span class="col-type">Date</span></li>
-              <li><span class="col-name">emergency_contact_name</span><span class="col-type">Text</span></li>
+              <li><span class="col-name"><span class="key-badge k-uq">UQ</span> drivers_license_number</span><span class="col-type">LTO ID (Unique)</span></li>
+              <li><span class="col-name">license_expiry_date</span><span class="col-type">Date (Auto-Gate)</span></li>
+              <li><span class="col-name">license_image_path</span><span class="col-type">Card Photo Upload</span></li>
+              <li><span class="col-name">license_status</span><span class="col-type">Pending / Approved / Declined</span></li>
+              <li><span class="col-name"><span class="key-badge k-fk">FK</span> license_reviewed_by</span><span class="col-type">&rarr; users</span></li>
             </ul>
           </article>
 
@@ -692,6 +693,13 @@ Reservation }o--o{ Discount_Policy : "receives"</div>
               <td><code>INT AUTO_INCREMENT</code>, <code>VARCHAR(150)</code>, <code>ENUM('pending','approved','rejected','suspended','archived')</code></td>
               <td><code>UNIQUE(email)</code>, <code>INDEX(deleted_at)</code>, Soft-delete archival</td>
               <td><code>location_id ON DELETE SET NULL</code></td>
+            </tr>
+            <tr>
+              <td><code>customer_profiles</code></td>
+              <td>InnoDB &middot; utf8mb4_unicode_ci</td>
+              <td><code>VARCHAR(50) drivers_license_number</code>, <code>DATE license_expiry_date</code>, <code>VARCHAR(255) license_image_path</code>, <code>ENUM('unsubmitted','pending','approved','declined')</code></td>
+              <td><code>UNIQUE(user_id)</code>, <code>UNIQUE(drivers_license_number)</code>, <code>INDEX(license_expiry_date)</code></td>
+              <td><code>user_id ON DELETE CASCADE</code>, <code>license_reviewed_by ON DELETE SET NULL</code></td>
             </tr>
             <tr>
               <td><code>customer_eligibility_verifications</code></td>

@@ -41,6 +41,10 @@ All demo accounts share the password: `Password123!`
   - Displays customer standing tier, penalty point history, and a formal Dispute / Appeal submission workflow.
 - **Notifications (`notifications.php`) & Account Settings (`account-settings.php`)**:
   - Real-time operational alerts (approvals, damage reviews, account updates), self-service profile/password management, and **Senior Citizen (OSCA) / PWD (NCDA) ID verification submission** (`#statutory-id`).
+- **Driver's License Onboarding, SMTP Email Verification & Expiry Gate (`register.php`, `verify-email.php`, `account-settings.php`, `admin-users.php`)**:
+  - New customers register with their **LTO Driver's License Number**, **Expiry Date**, and a **License Card Photo** (server-side MIME validated, stored under `public/uploads/licenses/` with PHP execution disabled) plus real SMTP email verification.
+  - Pending, declined, or expired customers can still **browse** the fleet, but booking is locked server-side (`customer_can_reserve()`) until an administrator inspects the card photo and clicks **Approve**.
+  - Includes a **30-day early renewal reminder** and instant **Decline / Revoke** controls for fake, blurry, or expired IDs.
 - **Conversion-First Login Flow & Live Discount Calculator (`login.php`, `vehicle.php`)**:
   - Customers land directly on `/vehicles.php` (Car Listing) after sign-in to encourage immediate rental browsing.
   - `vehicle.php` includes a live Promo Code input (`VELO10`, `WEEKEND500`, `HOLIDAY15`), automatic 7+ day (10%) / 30+ day (20%) tier preview, and a 20% Senior/PWD + 12% PH VAT Exemption toggle for verified customers backed by `PricingEngine`.
@@ -154,6 +158,7 @@ Once MariaDB is running, apply the 3NF upgrade (safe on existing databases; adds
 
 ```bash
 /opt/lampp/bin/mysql -h 127.0.0.1 -u root vrms < /home/nori/Downloads/vrms/database/migrations/004_3nf_discounts_and_clusters.sql
+/opt/lampp/bin/mysql -h 127.0.0.1 -u root vrms < /home/nori/Downloads/vrms/database/migrations/005_license_onboarding_verification.sql
 /opt/lampp/bin/mysql -h 127.0.0.1 -u root vrms < /home/nori/Downloads/vrms/database/seed_3nf_inventory.sql
 ```
 

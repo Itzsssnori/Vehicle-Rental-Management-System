@@ -94,6 +94,7 @@ INNER JOIN users u ON u.id = cev.user_id;
 ### Re-Run 3NF Migration & Idempotent Seeder (Safe Anytime — No Data Loss)
 ```bash
 /opt/lampp/bin/mysql -h 127.0.0.1 -u root vrms < /home/nori/Downloads/vrms/database/migrations/004_3nf_discounts_and_clusters.sql
+/opt/lampp/bin/mysql -h 127.0.0.1 -u root vrms < /home/nori/Downloads/vrms/database/migrations/005_license_onboarding_verification.sql
 /opt/lampp/bin/mysql -h 127.0.0.1 -u root vrms < /home/nori/Downloads/vrms/database/seed_3nf_inventory.sql
 ```
 

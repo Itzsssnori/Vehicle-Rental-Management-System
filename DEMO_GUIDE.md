@@ -119,5 +119,8 @@ A step-by-step presentation script, screen-by-screen talking points, and Q&A def
 - **Q: What happens if an admin deletes a user or vehicle that already has rental history?**
   - **A**: The system refuses hard deletion when financial or rental history exists and automatically performs a **soft-delete archive** instead, preserving foreign-key integrity and legal audit trails in `audit_logs`.
 
+- **Q: How do you prevent fake or expired Driver's Licenses from renting a car?**
+  - **A**: Two layers of enforcement: (1) Registration requires an LTO Driver's License number, non-expired expiry date, and a card photo upload alongside real SMTP email verification; new accounts start as `pending` (browse-only). (2) Administrators visually inspect the full license photo and expiry date in `User Management` before clicking **Approve** or **Decline** (with reason). Even after approval, `customer_can_reserve()` automatically locks expired licenses back to browse-only, and a 30-day renewal window in Account Settings lets customers re-upload their renewed card early.
+
 - **Q: Why did you separate Branch Administrator from Super Administrator?**
   - **A**: In real multi-branch rental companies, a Makati depot manager should manage Makati's fleet and staff without accidentally retiring Quezon City cars, changing company-wide penalty rates, or suspending other branch managers. Both UI controls and backend POST handlers enforce this boundary.

@@ -30,7 +30,7 @@ erDiagram
 ### Cluster 1: Identity & Personal
 | Entity | Purpose | Key Business Rules |
 |---|---|---|
-| **Account** | Any person using VELO (Customer, Operations Staff, Branch Admin, Super Admin) | Identified by unique email; can hold one or more Roles (`M:N`) |
+| **Account** | Any person using VELO (Customer, Operations Staff, Branch Admin, Super Admin) | Identified by unique email (verified via SMTP); customers must upload an LTO Driver's License card photo & expiry date for admin approval before renting (browse-only while pending, declined, or expired) |
 | **Role** | Defines system authority boundaries | Four tiers: Customer, Operations Staff, Branch Admin, Super Admin |
 | **Statutory Privilege** | Philippine Senior Citizen (RA 9994) or PWD (RA 10754) eligibility | Must be verified against an official OSCA/NCDA ID before granting 20% + VAT exemption |
 
