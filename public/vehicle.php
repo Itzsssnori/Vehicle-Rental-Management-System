@@ -44,8 +44,10 @@ $user = current_user();
 $standing = null;
 $canReserve = false;
 $verifiedStatutory = null;
+$licenseProfile = null;
 if ($user && $user['role'] === 'customer') {
   $standing = customer_standing(db(), (int)$user['id']);
+  $licenseProfile = customer_license_profile(db(), (int)$user['id']);
   $canReserve = customer_can_reserve(db(), (int)$user['id']);
   try {
     $vStmt = db()->prepare(
@@ -728,9 +730,27 @@ include __DIR__ . '/../includes/header.php';
               </div>
               <button class="portal-btn-primary" type="submit" disabled style="height:40px; font-size:0.88rem;">Unavailable for Selected Dates</button>
             <?php elseif (current_user() && current_user()['role'] === 'customer' && !$canReserve): ?>
-              <div class="portal-alert-danger" style="padding:10px 12px; font-size:0.82rem;">
-                <span>Your account standing currently restricts new reservation requests. Please check your dashboard or contact administration.</span>
-              </div>
+              <?php $licStatus = $licenseProfile['license_status'] ?? 'unsubmitted'; ?>
+              <?php if ($licStatus === 'pending'): ?>
+                <div class="portal-alert-warning" style="padding:10px 12px; font-size:0.82rem;">
+                  <span><strong>Driver's License Pending Review:</strong> You can browse the fleet, but rental booking will unlock once an administrator approves your submitted license card.</span>
+                </div>
+                <button class="portal-btn-primary" type="submit" disabled style="height:40px; font-size:0.86rem; opacity:0.65;">Awaiting License Approval</button>
+              <?php elseif ($licStatus === 'declined'): ?>
+                <div class="portal-alert-danger" style="padding:10px 12px; font-size:0.82rem;">
+                  <span><strong>Driver's License Declined:</strong> <?= e($licenseProfile['license_decline_reason'] ?: 'Your license card could not be verified.') ?> You may continue browsing, or <a href="/customer/account-settings.php#license-verification" style="text-decoration:underline; font-weight:700;">re-upload a clear license photo</a> to unlock rentals.</span>
+                </div>
+                <button class="portal-btn-primary" type="submit" disabled style="height:40px; font-size:0.86rem; opacity:0.65;">Booking Restricted (Browse Only)</button>
+              <?php elseif ($licStatus === 'unsubmitted'): ?>
+                <div class="portal-alert-warning" style="padding:10px 12px; font-size:0.82rem;">
+                  <span><strong>Driver's License Required:</strong> Please <a href="/customer/account-settings.php#license-verification" style="text-decoration:underline; font-weight:700;">submit your LTO Driver's License photo</a> for admin approval before renting.</span>
+                </div>
+                <button class="portal-btn-primary" type="submit" disabled style="height:40px; font-size:0.86rem; opacity:0.65;">Submit License to Rent</button>
+              <?php else: ?>
+                <div class="portal-alert-danger" style="padding:10px 12px; font-size:0.82rem;">
+                  <span>Your account standing currently restricts new reservation requests. Please check your dashboard or contact administration.</span>
+                </div>
+              <?php endif; ?>
             <?php elseif (current_user()): ?>
               <div class="portal-alert-info" style="padding:10px 12px; font-size:0.82rem;">
                 <span>You are signed in as <?= e(ucfirst(current_user()['role'])) ?>. Only customer accounts can submit vehicle rental requests.</span>

@@ -165,8 +165,35 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             write_audit(db(), (int)$user['id'], 'statutory_id_rejected', 'customer_eligibility_verifications', $verId, 'Rejected Senior/PWD ID.');
             $message = 'Statutory ID submission was rejected.';
         }
+    } elseif ($action === 'approve_license') {
+        db()->prepare("UPDATE customer_profiles SET license_status = 'approved', license_reviewed_by = ?, license_reviewed_at = NOW(), license_decline_reason = NULL WHERE user_id = ?")
+            ->execute([(int)$user['id'], $id]);
+        write_audit(db(), (int)$user['id'], 'license_approved', 'customer_profiles', $id, 'Approved customer Driver\'s License.');
+        notify_user(db(), $id, 'Driver\'s License Approved', 'Your Driver\'s License has been approved by administration. You can now rent vehicles across VELO.', null);
+        $message = 'Customer Driver\'s License approved. Vehicle rental booking is now unlocked for this customer.';
+    } elseif ($action === 'decline_license') {
+        $declineReason = trim($_POST['decline_reason'] ?? 'Driver\'s License card could not be verified. Please upload a clearer photo.');
+        db()->prepare("UPDATE customer_profiles SET license_status = 'declined', license_reviewed_by = ?, license_reviewed_at = NOW(), license_decline_reason = ? WHERE user_id = ?")
+            ->execute([(int)$user['id'], $declineReason, $id]);
+        write_audit(db(), (int)$user['id'], 'license_declined', 'customer_profiles', $id, $declineReason);
+        notify_user(db(), $id, 'Driver\'s License Declined', 'Your Driver\'s License was declined: ' . $declineReason . ' You may continue browsing, or re-upload a clear license photo in Account Settings.', null);
+        $message = 'Customer Driver\'s License declined. Customer remains restricted to browsing only.';
     }
 }
+
+// Fetch Driver's License Onboarding Verification Queue (pending + recently reviewed)
+$licenseQueue = [];
+try {
+    $lqWhere = $adminHubId ? "WHERE (u.location_id = {$adminHubId} OR u.location_id IS NULL)" : "";
+    $licenseQueue = db()->query(
+        "SELECT cp.*, u.name AS user_name, u.email AS user_email
+         FROM customer_profiles cp
+         INNER JOIN users u ON u.id = cp.user_id
+         {$lqWhere}
+         ORDER BY FIELD(cp.license_status, 'pending', 'declined', 'approved', 'unsubmitted'), cp.updated_at DESC
+         LIMIT 20"
+    )->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $ignore) {}
 
 // Fetch Statutory Senior Citizen / PWD verifications (hub-scoped for branch admins)
 $statutoryQueue = [];
@@ -297,6 +324,81 @@ include __DIR__ . '/../../includes/header.php';
             <span><?= e($error) ?></span>
           </div>
         </div>
+      <?php endif; ?>
+
+      <?php if (!empty($licenseQueue)): ?>
+      <!-- Driver's License Onboarding Review Queue -->
+      <section class="portal-card" style="margin-bottom:20px;" aria-label="Driver license verifications">
+        <div class="portal-card-header" style="margin-bottom:12px;">
+          <div class="portal-card-title-group">
+            <h2>Driver's License Onboarding Verification</h2>
+            <p>Review customer LTO Driver's License card photos. Customers can browse while pending or declined, and can only rent once approved.</p>
+          </div>
+          <span class="portal-badge badge-neutral"><?= count($licenseQueue) ?> Record(s)</span>
+        </div>
+        <div class="portal-table-container">
+          <table class="portal-table">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>LTO License Number</th>
+                <th>License Card Photo</th>
+                <th>Status</th>
+                <th>Review Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach ($licenseQueue as $lq): ?>
+                <tr>
+                  <td>
+                    <strong><?= e($lq['user_name']) ?></strong>
+                    <span style="display:block; font-size:0.74rem; color:#64748b;"><?= e($lq['user_email']) ?></span>
+                  </td>
+                  <td>
+                    <code style="font-weight:700;"><?= e($lq['drivers_license_number'] ?: 'Not provided') ?></code>
+                  </td>
+                  <td>
+                    <?php if (!empty($lq['license_image_path'])): ?>
+                      <a href="<?= e($lq['license_image_path']) ?>" target="_blank" style="display:inline-flex; align-items:center; gap:8px; text-decoration:none; color:#0284c7; font-size:0.78rem; font-weight:700;">
+                        <img src="<?= e($lq['license_image_path']) ?>" alt="License Card" style="width:52px; height:34px; object-fit:cover; border-radius:6px; border:1px solid #cbd5e1;">
+                        <span>Inspect Full Photo</span>
+                      </a>
+                    <?php else: ?>
+                      <span style="font-size:0.74rem; color:#94a3b8;">Pre-verified / No photo</span>
+                    <?php endif; ?>
+                  </td>
+                  <td>
+                    <span class="portal-badge <?= $lq['license_status'] === 'approved' ? 'badge-success' : ($lq['license_status'] === 'pending' ? 'badge-warning' : 'badge-danger') ?>">
+                      <?= e(ucfirst($lq['license_status'])) ?>
+                    </span>
+                    <?php if ($lq['license_status'] === 'declined' && !empty($lq['license_decline_reason'])): ?>
+                      <span style="display:block; font-size:0.70rem; color:#b91c1c; margin-top:2px;"><?= e($lq['license_decline_reason']) ?></span>
+                    <?php endif; ?>
+                  </td>
+                  <td>
+                    <?php if ($lq['license_status'] !== 'approved'): ?>
+                      <form method="post" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                        <input type="hidden" name="id" value="<?= (int)$lq['user_id'] ?>">
+                        <button type="submit" name="action" value="approve_license" class="portal-btn-action btn-action-emerald" style="height:26px; padding:0 10px;">Approve</button>
+                        <input type="text" name="decline_reason" placeholder="Decline reason (optional)" style="height:26px; font-size:0.74rem; padding:0 8px; border:1px solid #cbd5e1; border-radius:6px; width:155px;">
+                        <button type="submit" name="action" value="decline_license" class="portal-btn-action btn-action-coral" style="height:26px; padding:0 8px;">Decline</button>
+                      </form>
+                    <?php else: ?>
+                      <form method="post" style="display:inline-flex; gap:6px; align-items:center;">
+                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                        <input type="hidden" name="id" value="<?= (int)$lq['user_id'] ?>">
+                        <span style="font-size:0.74rem; color:#059669; font-weight:700;">Verified to Rent</span>
+                        <button type="submit" name="action" value="decline_license" class="portal-btn-action btn-action-slate" style="height:24px; padding:0 8px; font-size:0.70rem;" onclick="return confirm('Revoke license approval and restrict this customer to browse-only?');">Revoke</button>
+                      </form>
+                    <?php endif; ?>
+                  </td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      </section>
       <?php endif; ?>
 
       <?php if (!empty($statutoryQueue)): ?>

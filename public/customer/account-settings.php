@@ -10,6 +10,8 @@ $passwordMessage = '';
 $passwordError = '';
 $statutoryMessage = '';
 $statutoryError = '';
+$licenseMessage = '';
+$licenseError = '';
 
 // Load user record
 $stmt = $pdo->prepare('SELECT id, name, email, phone, address, profile_image, preferred_payment_method, account_status, email_verified_at, created_at, password_hash FROM users WHERE id = ?');
@@ -99,8 +101,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $statutoryError = 'Could not submit ID verification. Ensure the ID number is not already linked to another account.';
             }
         }
+    } elseif ($action === 'upload_license') {
+        $licNo = strtoupper(trim($_POST['drivers_license_number'] ?? ''));
+        $licExp = trim($_POST['license_expiry_date'] ?? '');
+        if ($licNo === '') {
+            $licenseError = 'Enter your LTO Driver\'s License number.';
+        } else {
+            $upload = save_uploaded_license_photo($_FILES['license_photo'] ?? []);
+            if (!$upload['ok']) {
+                $licenseError = $upload['error'];
+            } else {
+                try {
+                    $stmtLic = $pdo->prepare(
+                        "INSERT INTO customer_profiles (user_id, drivers_license_number, license_expiry_date, license_image_path, license_status, license_decline_reason)
+                         VALUES (?, ?, ?, ?, 'pending', NULL)
+                         ON DUPLICATE KEY UPDATE
+                           drivers_license_number = VALUES(drivers_license_number),
+                           license_expiry_date = VALUES(license_expiry_date),
+                           license_image_path = VALUES(license_image_path),
+                           license_status = 'pending',
+                           license_decline_reason = NULL"
+                    );
+                    $stmtLic->execute([(int)$user['id'], $licNo, $licExp ?: null, $upload['path']]);
+                    write_audit($pdo, (int)$user['id'], 'license_submitted', 'customer_profiles', (int)$user['id'], "Uploaded Driver's License {$licNo} for review.");
+                    $licenseMessage = 'Your Driver\'s License photo has been submitted for administrator approval.';
+                } catch (Throwable $ex) {
+                    $licenseError = 'Could not save Driver\'s License. Ensure the license number is not used by another account.';
+                }
+            }
+        }
     }
 }
+
+$licenseProfile = customer_license_profile($pdo, (int)$user['id']);
 
 $statutoryRecord = null;
 try {
@@ -461,7 +494,80 @@ include __DIR__ . '/../../includes/header.php';
             </form>
           </section>
 
-          <!-- Card 3: Statutory Senior Citizen / PWD Verification -->
+          <!-- Card 3: Driver's License Verification -->
+          <section class="portal-card" id="license-verification" style="margin-top:20px;">
+            <div class="portal-card-header" style="margin-bottom:16px;">
+              <div class="portal-card-title-group">
+                <h2 style="margin:0 0 2px;">Driver's License Verification (Required to Rent)</h2>
+                <p style="margin:0;">Upload a clear photo of your LTO Driver's License card. Administrators review submissions before vehicle booking is enabled.</p>
+              </div>
+              <?php
+                $lStat = $licenseProfile['license_status'] ?? 'unsubmitted';
+                $lBadge = match ($lStat) {
+                  'approved' => 'badge-success',
+                  'declined' => 'badge-danger',
+                  'pending'  => 'badge-warning',
+                  default    => 'badge-neutral',
+                };
+              ?>
+              <span class="portal-badge <?= $lBadge ?>"><?= e(ucfirst($lStat)) ?></span>
+            </div>
+
+            <?php if ($licenseMessage): ?>
+              <div class="portal-alert-success" style="margin-bottom:16px;"><span><?= e($licenseMessage) ?></span></div>
+            <?php endif; ?>
+            <?php if ($licenseError): ?>
+              <div class="portal-alert-danger" style="margin-bottom:16px;"><span><?= e($licenseError) ?></span></div>
+            <?php endif; ?>
+
+            <?php if ($lStat === 'approved'): ?>
+              <div style="padding:14px 16px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:10px; font-size:0.86rem; color:#065f46; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+                <div>
+                  <strong>Driver's License Approved — Ready to Rent:</strong>
+                  License No: <code><?= e($licenseProfile['drivers_license_number'] ?: 'Verified') ?></code>
+                </div>
+                <?php if (!empty($licenseProfile['license_image_path'])): ?>
+                  <a href="<?= e($licenseProfile['license_image_path']) ?>" target="_blank" style="color:#047857; font-weight:700; text-decoration:underline; font-size:0.8rem;">View Submitted Card</a>
+                <?php endif; ?>
+              </div>
+            <?php else: ?>
+              <?php if ($lStat === 'declined'): ?>
+                <div class="portal-alert-danger" style="margin-bottom:14px;">
+                  <span><strong>License Declined:</strong> <?= e($licenseProfile['license_decline_reason'] ?: 'Please upload a clearer photo of your valid Driver\'s License card.') ?> You may browse vehicles, but booking remains disabled until approved.</span>
+                </div>
+              <?php elseif ($lStat === 'pending'): ?>
+                <div class="portal-alert-warning" style="margin-bottom:14px;">
+                  <span><strong>Pending Administrator Review:</strong> License <code><?= e($licenseProfile['drivers_license_number'] ?? '') ?></code> is under review. You may browse vehicles while waiting.</span>
+                </div>
+              <?php endif; ?>
+
+              <form method="post" enctype="multipart/form-data" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                <input type="hidden" name="action" value="upload_license">
+
+                <div class="settings-field-group">
+                  <label for="lic-number">Driver's License Number (LTO)</label>
+                  <input id="lic-number" type="text" name="drivers_license_number" required placeholder="e.g. N01-24-123456" value="<?= e($licenseProfile['drivers_license_number'] ?? '') ?>" style="text-transform:uppercase;">
+                </div>
+
+                <div class="settings-field-group">
+                  <label for="lic-expiry">Expiry Date (Optional)</label>
+                  <input id="lic-expiry" type="date" name="license_expiry_date" value="<?= e($licenseProfile['license_expiry_date'] ?? '') ?>">
+                </div>
+
+                <div class="settings-field-group" style="grid-column:1 / -1;">
+                  <label for="lic-photo">Upload Driver's License Card Photo (JPG, PNG, WEBP &middot; Max 5MB)</label>
+                  <input id="lic-photo" type="file" name="license_photo" accept="image/jpeg,image/png,image/webp" required style="padding:8px 10px; background:#f8fafc; border:1.5px dashed #cbd5e1; border-radius:10px;">
+                </div>
+
+                <div style="grid-column:1 / -1;">
+                  <button type="submit" class="portal-btn-primary" style="height:40px; padding:0 20px;"><?= $lStat === 'pending' ? 'Re-submit License Photo' : 'Submit Driver\'s License for Approval' ?></button>
+                </div>
+              </form>
+            <?php endif; ?>
+          </section>
+
+          <!-- Card 4: Statutory Senior Citizen / PWD Verification -->
           <section class="portal-card" id="statutory-id" style="margin-top:20px;">
             <div class="portal-card-header" style="margin-bottom:16px;">
               <div class="portal-card-title-group">

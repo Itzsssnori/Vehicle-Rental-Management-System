@@ -12,17 +12,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $name = trim($_POST['name'] ?? '');
     $email = trim($_POST['email'] ?? '');
+    $licenseNumber = strtoupper(trim($_POST['drivers_license_number'] ?? ''));
     $password = $_POST['password'] ?? '';
     $confirmPassword = $_POST['confirm_password'] ?? '';
 
-    if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8 || $password !== $confirmPassword) {
-        $error = 'Enter your name, a valid email, and matching passwords of at least 8 characters.';
+    if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $licenseNumber === '' || strlen($password) < 8 || $password !== $confirmPassword) {
+        $error = 'Enter your name, valid email, Driver\'s License number, and matching passwords of at least 8 characters.';
     } else {
         $stmt = db()->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
         $stmt->execute([$email]);
+        $dupLic = db()->prepare('SELECT id FROM customer_profiles WHERE drivers_license_number = ? LIMIT 1');
+        $dupLic->execute([$licenseNumber]);
         if ($stmt->fetch()) {
             $error = 'An account with that email already exists.';
+        } elseif ($dupLic->fetch()) {
+            $error = 'That Driver\'s License number is already registered to another account.';
         } else {
+            $upload = save_uploaded_license_photo($_FILES['license_photo'] ?? []);
+            if (!$upload['ok']) {
+                $error = $upload['error'];
+            } else {
             $pdo = db();
             $pdo->beginTransaction();
             try {
@@ -37,8 +46,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $assignment = $pdo->prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)');
                 $assignment->execute([$userId, $roleId]);
+
+                $prof = $pdo->prepare(
+                    "INSERT INTO customer_profiles (user_id, drivers_license_number, license_image_path, license_status)
+                     VALUES (?, ?, ?, 'pending')"
+                );
+                $prof->execute([$userId, $licenseNumber, $upload['path']]);
+
                 $token = issue_auth_token($pdo, $userId, 'email_verification', 24);
-                write_audit($pdo, $userId, 'customer_registered', 'users', $userId, 'Public customer account created.');
+                write_audit($pdo, $userId, 'customer_registered', 'users', $userId, "Public customer account created with Driver's License {$licenseNumber} (pending review).");
                 $pdo->commit();
                 deliver_auth_link('email verification', $email, app_url('/verify-email.php?token=' . urlencode($token)));
             } catch (Throwable $exception) {
@@ -51,6 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($error === '') {
                 header('Location: /verify-email.php?sent=1');
                 exit;
+            }
             }
         }
     }
@@ -86,7 +103,7 @@ include __DIR__ . '/../includes/header.php';
         <span class="alert-icon" aria-hidden="true">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
         </span>
-        <span>A verification email will be sent to your inbox before signing in. Staff accounts require administrator approval.</span>
+        <span>A verification email will be sent to your inbox, and an administrator will review your Driver's License card before vehicle booking is enabled. You may browse the fleet while pending review.</span>
       </div>
 
       <?php if ($error): ?>
@@ -98,7 +115,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
       <?php endif; ?>
 
-      <form class="portal-auth-form" method="post">
+      <form class="portal-auth-form" method="post" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
 
         <div class="auth-field-group">
@@ -119,6 +136,26 @@ include __DIR__ . '/../includes/header.php';
             <span>Email Address</span>
           </label>
           <input id="register-email" type="email" name="email" autocomplete="email" placeholder="name@example.com" required value="<?= e($_POST['email'] ?? '') ?>">
+        </div>
+
+        <div class="auth-field-group">
+          <label for="register-license-no">
+            <span class="field-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+            </span>
+            <span>Driver's License Number (LTO)</span>
+          </label>
+          <input id="register-license-no" type="text" name="drivers_license_number" placeholder="e.g. N01-24-123456" maxlength="50" required value="<?= e($_POST['drivers_license_number'] ?? '') ?>" style="text-transform:uppercase;">
+        </div>
+
+        <div class="auth-field-group">
+          <label for="register-license-photo">
+            <span class="field-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+            </span>
+            <span>Driver's License Card Photo (JPG, PNG, WEBP &middot; Max 5MB)</span>
+          </label>
+          <input id="register-license-photo" type="file" name="license_photo" accept="image/jpeg,image/png,image/webp" required style="padding:8px 10px; background:#f8fafc; border:1.5px dashed #cbd5e1; border-radius:10px; font-size:0.82rem;">
         </div>
 
         <div class="auth-field-group">

@@ -134,12 +134,67 @@ function customer_standing(PDO $pdo, int $userId): array
     return ['points' => $points, 'standing' => $standing];
 }
 
+function customer_license_profile(PDO $pdo, int $userId): array
+{
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT drivers_license_number, license_expiry_date, license_image_path, license_status, license_decline_reason, license_reviewed_at
+             FROM customer_profiles WHERE user_id = ? LIMIT 1'
+        );
+        $stmt->execute([$userId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row) {
+            return $row;
+        }
+    } catch (Throwable $ignore) {
+    }
+    return [
+        'drivers_license_number' => null,
+        'license_expiry_date'    => null,
+        'license_image_path'     => null,
+        'license_status'         => 'unsubmitted',
+        'license_decline_reason' => null,
+        'license_reviewed_at'    => null,
+    ];
+}
+
+function save_uploaded_license_photo(array $file): array
+{
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        return ['ok' => false, 'error' => 'Please upload a clear photo of your Driver\'s License card (JPG, PNG, or WEBP, max 5MB).'];
+    }
+    if ((int)($file['size'] ?? 0) > 5 * 1024 * 1024) {
+        return ['ok' => false, 'error' => 'License photo must be 5MB or smaller.'];
+    }
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($file['tmp_name']);
+    $extMap = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    if (!isset($extMap[$mime])) {
+        return ['ok' => false, 'error' => 'Invalid file format. Upload a JPG, PNG, or WEBP photo of your Driver\'s License card.'];
+    }
+    $uploadDir = __DIR__ . '/public/uploads/licenses';
+    if (!is_dir($uploadDir)) {
+        @mkdir($uploadDir, 0775, true);
+    }
+    $filename = 'lic_' . bin2hex(random_bytes(10)) . '.' . $extMap[$mime];
+    $dest = $uploadDir . '/' . $filename;
+    if (!move_uploaded_file($file['tmp_name'], $dest)) {
+        return ['ok' => false, 'error' => 'Failed to save uploaded license photo. Please try again.'];
+    }
+    return ['ok' => true, 'path' => '/uploads/licenses/' . $filename];
+}
+
 function customer_can_reserve(PDO $pdo, int $userId): bool
 {
     $account = $pdo->prepare('SELECT account_status, email_verified_at FROM users WHERE id = ?');
     $account->execute([$userId]);
     $accountRecord = $account->fetch();
     if (!$accountRecord || $accountRecord['account_status'] !== 'approved' || empty($accountRecord['email_verified_at'])) {
+        return false;
+    }
+
+    $license = customer_license_profile($pdo, $userId);
+    if (($license['license_status'] ?? 'unsubmitted') !== 'approved') {
         return false;
     }
 
