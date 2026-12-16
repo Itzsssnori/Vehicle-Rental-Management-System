@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VELO VEHICLE RENTAL MANAGEMENT SYSTEM — DATABASE DESIGN (ERD)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body.theme-dark {
+      --background: #0f1117;
+      --content: #1e2330;
+      --card: #161a23;
+      --border: #2e3545;
+      --foreground: #e6edf3;
+      --muted-foreground: #8b949e;
+      --primary: #818cf8;
+      --primary-foreground: #0f1117;
+      color-scheme: dark;
+    }
+    body.theme-light {
+      --background: #f8fafc;
+      --content: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --primary: #4f46e5;
+      --primary-foreground: #ffffff;
+      color-scheme: light;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      z-index: 10;
+    }
+    .topbar-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--foreground);
+      line-height: 1.25;
+      letter-spacing: 0.02em;
+    }
+    .topbar-sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted-foreground);
+    }
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .ctrl-input {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      width: 150px;
+      outline: none;
+    }
+    .ctrl-input:focus { border-color: var(--primary); }
+    .ctrl-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--foreground);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      cursor: pointer;
+      user-select: none;
+    }
+    .ctrl-check input { accent-color: var(--primary); margin: 0; }
+    .zoom-group {
+      display: flex;
+      align-items: center;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      overflow: hidden;
+    }
+    .zoom-btn {
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      background: transparent;
+      color: var(--foreground);
+      border: none;
+      cursor: pointer;
+    }
+    .zoom-btn:hover { background: var(--content); }
+    .zoom-pct {
+      padding: 4px 8px;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      min-width: 48px;
+      text-align: center;
+    }
+    .zoom-fit {
+      border-left: 1px solid var(--border);
+      font-weight: 500;
+    }
+    .ctrl-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      cursor: pointer;
+    }
+    .ctrl-btn:hover { background: var(--content); }
+    .ctrl-btn-primary {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .hidden { display: none !important; }
+
+    #viewport {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+      background-image: radial-gradient(color-mix(in srgb, var(--border) 55%, transparent) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    #viewport.grabbing { cursor: grabbing; }
+    #stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      padding: 64px 72px 72px 112px;
+    }
+    /* Layer 0: cluster background boxes */
+    #clusters-bg-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .cluster-bg-panel {
+      position: absolute;
+      border-radius: 16px;
+      border-width: 1.5px;
+      border-style: solid;
+      pointer-events: none;
+    }
+    .cluster-bg-panel.dashed { border-style: dashed; }
+
+    /* Layer 1: normal orthogonal ERD lines (above cluster tint, behind table cards) */
+    #edges-back-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: visible;
+    }
+
+    /* Layer 2: table cards & cluster headers */
+    #clusters-grid {
+      display: grid;
+      grid-template-columns: auto auto auto;
+      grid-template-areas:
+        "c1 c2 c4"
+        "c3 c3 c5"
+        "c6 c6 c7"
+        "c8 c8 c9";
+      gap: 64px 72px;
+      align-items: start;
+      position: relative;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .cluster-slot {
+      padding: 22px 24px 24px 24px;
+      position: relative;
+      pointer-events: none;
+    }
+    .cluster-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+    }
+    .cluster-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .cluster-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 9999px;
+    }
+    .cluster-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--foreground);
+    }
+    .cluster-count {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-weight: 600;
+    }
+    .cluster-tables {
+      display: grid;
+      gap: 28px 44px;
+      align-items: start;
+    }
+    .erd-table {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      min-width: 274px;
+      width: max-content;
+      overflow: hidden;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+      cursor: pointer;
+      pointer-events: auto;
+      position: relative;
+    }
+    .erd-table:hover,
+    .erd-table.is-selected {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 35%, transparent), 0 8px 24px rgba(0, 0, 0, 0.32);
+    }
+    .erd-table.is-neighbor {
+      border-color: color-mix(in srgb, var(--primary) 75%, var(--border));
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 28%, transparent);
+    }
+    .erd-table.is-dimmed { opacity: 0.24; }
+    .erd-table-head {
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 13px;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--content) 65%, var(--card));
+      letter-spacing: 0.01em;
+    }
+    .erd-table-rows {
+      display: flex;
+      flex-direction: column;
+    }
+    .erd-row {
+      display: grid;
+      grid-template-columns: 52px 78px 1fr;
+      align-items: center;
+      gap: 8px;
+      padding: 3.5px 12px;
+      font-size: 12px;
+      line-height: 1.35;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
+    }
+    .erd-row:last-child { border-bottom: none; }
+    .erd-row:nth-child(even) {
+      background: color-mix(in srgb, var(--content) 22%, transparent);
+    }
+    .erd-key-cell {
+      display: flex;
+      gap: 3px;
+      flex-wrap: nowrap;
+    }
+    .key-badge {
+      font-size: 12px;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 3px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      transform: scale(0.84);
+      transform-origin: left center;
+    }
+    .key-PK { background: rgba(245, 158, 11, 0.22); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .key-FK { background: rgba(99, 102, 241, 0.22); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.45); }
+    .key-UK { background: rgba(16, 185, 129, 0.20); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .erd-type {
+      color: var(--muted-foreground);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .erd-col {
+      text-align: right;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    /* Layer 3: highlighted edges, crow's-foot symbols & labels on top */
+    #edges-front-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 3;
+      overflow: visible;
+    }
+    .fk-path {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .fk-label-bg {
+      fill: var(--card);
+      stroke: var(--border);
+      stroke-width: 1;
+      rx: 4;
+    }
+    .fk-label-text {
+      fill: var(--foreground);
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Selection Inspector */
+    #inspector {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      max-width: 440px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--card) 95%, transparent);
+      backdrop-filter: blur(8px);
+      padding: 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      z-index: 20;
+    }
+    .insp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+    #inspTitle {
+      font-size: 14px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--foreground);
+    }
+    #inspCluster {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-weight: 600;
+    }
+    #inspBody {
+      font-size: 12px;
+      color: var(--muted-foreground);
+      max-height: 220px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+    .insp-sec {
+      font-weight: 600;
+      color: var(--foreground);
+      margin-top: 6px;
+    }
+    .insp-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Crow's Foot Legend */
+    .legend {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--card) 95%, transparent);
+      backdrop-filter: blur(8px);
+      padding: 8px 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      z-index: 20;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch-cross {
+      display: inline-block;
+      width: 16px;
+      height: 2px;
+      background: #38bdf8;
+    }
+    .swatch-audit {
+      display: inline-block;
+      width: 16px;
+      height: 0;
+      border-top: 2px dashed #64748b;
+    }
+  </style>
+</head>
+<body class="theme-dark">
+  <div id="app">
+    <header class="topbar">
+      <div>
+        <h1 class="topbar-title">VELO VEHICLE RENTAL MANAGEMENT SYSTEM — DATABASE DESIGN</h1>
+        <p class="topbar-sub">
+          48 Base Tables · 9 Business-Logic Clusters · 95 Foreign Keys · Orthogonal routing with Crow's Foot notation
+        </p>
+      </div>
+
+      <div class="topbar-controls">
+        <input id="searchInput" type="text" placeholder="Find table..." class="ctrl-input" />
+
+        <label class="ctrl-check">
+          <input id="toggleAudit" type="checkbox" checked />
+          <span>Actor-Audit FKs (33)</span>
+        </label>
+
+        <label class="ctrl-check">
+          <input id="toggleLabels" type="checkbox" />
+          <span>FK Labels</span>
+        </label>
+
+        <div class="zoom-group">
+          <button id="zoomOutBtn" class="zoom-btn" title="Zoom Out">-</button>
+          <span id="zoomPct" class="zoom-pct">100%</span>
+          <button id="zoomInBtn" class="zoom-btn" title="Zoom In">+</button>
+          <button id="fitBtn" class="zoom-btn zoom-fit" title="Fit Entire Diagram">Fit</button>
+        </div>
+
+        <button id="themeToggleBtn" class="ctrl-btn" title="Toggle Dark / Light Mode">Light Mode</button>
+
+        <button id="clearSelBtn" class="ctrl-btn ctrl-btn-primary hidden">Clear Selection</button>
+      </div>
+    </header>
+
+    <div id="viewport">
+      <div id="stage">
+        <div id="clusters-bg-layer"></div>
+        <svg id="edges-back-layer"></svg>
+        <div id="clusters-grid"></div>
+        <svg id="edges-front-layer"></svg>
+      </div>
+
+      <!-- Selection Inspector -->
+      <div id="inspector" class="hidden">
+        <div class="insp-head">
+          <span id="inspTitle"></span>
+          <span id="inspCluster"></span>
+        </div>
+        <div id="inspBody"></div>
+      </div>
+
+      <!-- Crow's Foot Notation Legend -->
+      <div class="legend">
+        <span class="legend-item" title="Mandatory One">
+          <svg width="24" height="14" viewBox="0 0 24 14"><line x1="2" y1="7" x2="22" y2="7" stroke="#94a3b8" stroke-width="1.6"/><line x1="14" y1="2" x2="14" y2="12" stroke="#94a3b8" stroke-width="1.6"/><line x1="18" y1="2" x2="18" y2="12" stroke="#94a3b8" stroke-width="1.6"/></svg>
+          One
+        </span>
+        <span class="legend-item" title="Zero or One">
+          <svg width="26" height="14" viewBox="0 0 26 14"><line x1="2" y1="7" x2="24" y2="7" stroke="#94a3b8" stroke-width="1.6"/><circle cx="11" cy="7" r="3.5" fill="var(--card)" stroke="#94a3b8" stroke-width="1.6"/><line x1="19" y1="2" x2="19" y2="12" stroke="#94a3b8" stroke-width="1.6"/></svg>
+          Zero or One
+        </span>
+        <span class="legend-item" title="Zero or Many">
+          <svg width="28" height="14" viewBox="0 0 28 14"><line x1="2" y1="7" x2="26" y2="7" stroke="#94a3b8" stroke-width="1.6"/><circle cx="10" cy="7" r="3.5" fill="var(--card)" stroke="#94a3b8" stroke-width="1.6"/><line x1="16" y1="7" x2="26" y2="2" stroke="#94a3b8" stroke-width="1.6"/><line x1="16" y1="7" x2="26" y2="12" stroke="#94a3b8" stroke-width="1.6"/></svg>
+          Zero or Many
+        </span>
+        <span class="legend-item" title="One or Many">
+          <svg width="28" height="14" viewBox="0 0 28 14"><line x1="2" y1="7" x2="26" y2="7" stroke="#94a3b8" stroke-width="1.6"/><line x1="12" y1="2" x2="12" y2="12" stroke="#94a3b8" stroke-width="1.6"/><line x1="16" y1="7" x2="26" y2="2" stroke="#94a3b8" stroke-width="1.6"/><line x1="16" y1="7" x2="26" y2="12" stroke="#94a3b8" stroke-width="1.6"/></svg>
+          One or Many
+        </span>
+        <span class="legend-item"><span class="swatch-cross"></span>Cross-cluster</span>
+        <span class="legend-item"><span class="swatch-audit"></span>Audit FK</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DATA = {"tablesMap":{"addresses":[["id","int","PK",0],["street_address","varchar","",0],["barangay_district","varchar","",1],["city","varchar","",0],["province_state","varchar","",0],["postal_code","varchar","",0],["country","varchar","",0],["created_at","timestamp","",0],["updated_at","timestamp","",0]],"audit_logs":[["id","int","PK",0],["user_id","int","FK",1],["action","varchar","",0],["table_name","varchar","",1],["record_id","int","",1],["description","text","",1],["created_at","timestamp","",0]],"auth_rate_limits":[["id","bigint","PK",0],["action","varchar","UK",0],["identity_hash","char","UK",0],["window_started_at","datetime","UK",0],["attempts","int","",0]],"auth_tokens":[["id","bigint","PK",0],["user_id","int","FK",0],["token_type","enum","",0],["token_hash","char","UK",0],["expires_at","datetime","",0],["used_at","datetime","",1],["created_at","timestamp","",0]],"customer_account_standing":[["user_id","int","PK,FK",0],["standing","enum","",0],["reviewed_by","int","FK",1],["reason","varchar","",1],["updated_at","timestamp","",0]],"customer_eligibility_verifications":[["id","int","PK",0],["user_id","int","FK",0],["eligibility_type","enum","UK",0],["id_number","varchar","UK",0],["issuing_authority","varchar","",0],["issued_date","date","",1],["expiry_date","date","",1],["document_path","varchar","",1],["verification_status","enum","",0],["verified_by","int","FK",1],["verified_at","datetime","",1],["rejection_reason","varchar","",1],["created_at","timestamp","",0],["updated_at","timestamp","",0]],"customer_profiles":[["id","int","PK",0],["user_id","int","FK,UK",0],["date_of_birth","date","",1],["drivers_license_number","varchar","UK",1],["license_expiry_date","date","",1],["license_image_path","varchar","",1],["license_status","enum","",0],["license_reviewed_by","int","FK",1],["license_reviewed_at","datetime","",1],["license_decline_reason","varchar","",1],["license_restriction_codes","varchar","",1],["emergency_contact_name","varchar","",1],["emergency_contact_phone","varchar","",1],["residential_address","varchar","",1],["city","varchar","",1],["created_at","timestamp","",0],["updated_at","timestamp","",0]],"damage_reports":[["id","int","PK",0],["rental_id","int","FK",0],["reported_by","int","FK",0],["description","text","",0],["estimated_cost","decimal","",1],["status","enum","",0],["created_at","timestamp","",0]],"discount_rules":[["id","int","PK",0],["discount_type_id","tinyint","FK",0],["name","varchar","",0],["calculation_mode","enum","",0],["discount_value","decimal","",0],["max_discount_cap","decimal","",1],["vat_exempt_eligible","tinyint","",0],["min_rental_days","smallint","",0],["min_base_amount","decimal","",0],["is_stackable","tinyint","",0],["priority","tinyint","",0],["valid_from","date","",1],["valid_until","date","",1],["is_active","tinyint","",0],["created_at","timestamp","",0],["updated_at","timestamp","",0]],"discount_types":[["id","tinyint","PK",0],["code","varchar","UK",0],["label","varchar","",0],["is_statutory","tinyint","",0],["requires_id_verification","tinyint","",0],["description","varchar","",1]],"disputes":[["id","int","PK",0],["opened_by","int","FK",0],["reservation_id","int","FK",1],["rental_id","int","FK",1],["reason","text","",0],["status","enum","",0],["resolution","text","",1],["resolved_by","int","FK",1],["opened_at","timestamp","",0],["resolved_at","datetime","",1]],"entity_change_logs":[["id","bigint","PK",0],["table_name","varchar","",0],["record_id","int","",0],["action","enum","",0],["old_values","longtext","",1],["new_values","longtext","",1],["changed_by","int","FK",1],["ip_address","varchar","",1],["created_at","timestamp","",0]],"fuel_types":[["id","tinyint","PK",0],["code","varchar","UK",0],["label","varchar","UK",0],["surcharge_per_liter","decimal","",0]],"holiday_calendar":[["id","int","PK",0],["holiday_name","varchar","UK",0],["holiday_date","date","UK",0],["promo_start_date","date","",0],["promo_end_date","date","",0],["discount_rule_id","int","FK",0],["is_recurring_annually","tinyint","",0],["is_active","tinyint","",0]],"incident_contact_attempts":[["id","int","PK",0],["incident_id","int","FK",0],["contact_method","enum","",0],["attempted_at","datetime","",0],["outcome","varchar","",0],["recorded_by","int","FK",0],["created_at","timestamp","",0]],"incident_escalations":[["id","int","PK",0],["incident_id","int","FK",0],["escalation_type","enum","",0],["status","enum","",0],["reason","text","",0],["referred_by","int","FK",0],["reviewed_by","int","FK",1],["created_at","timestamp","",0]],"locations":[["id","int","PK",0],["name","varchar","UK",0],["address","varchar","",0],["address_id","int","FK",1],["city","varchar","",0],["phone","varchar","",1],["opening_time","time","",1],["closing_time","time","",1],["instructions","text","",1],["status","enum","",0],["deleted_at","timestamp","",1],["deleted_by","int","FK",1],["created_at","timestamp","",0]],"maintenance":[["id","int","PK",0],["vehicle_id","int","FK",0],["description","varchar","",0],["start_date","date","",0],["end_date","date","",1],["maintenance_status","enum","",0],["cost","decimal","",1],["completed_at","timestamp","",1],["serviced_by","varchar","",1],["created_by","int","FK",1],["created_at","timestamp","",0]],"notifications":[["id","int","PK",0],["user_id","int","FK",0],["reservation_id","int","FK",1],["rental_id","int","FK",1],["title","varchar","",0],["message","text","",0],["read_at","timestamp","",1],["created_at","timestamp","",0]],"payments":[["id","int","PK",0],["reservation_id","int","FK",1],["rental_id","int","FK",1],["amount","decimal","",0],["method","enum","",0],["reference_number","varchar","",1],["recorded_by","int","FK",0],["paid_at","timestamp","",0]],"payment_adjustments":[["id","int","PK",0],["reservation_id","int","FK",1],["rental_id","int","FK",1],["adjustment_type","enum","",0],["amount","decimal","",0],["reason","varchar","",0],["recorded_by","int","FK",0],["created_at","timestamp","",0]],"payment_attempts":[["id","int","PK",0],["reservation_id","int","FK",0],["provider","enum","UK",0],["status","enum","",0],["amount","decimal","",0],["currency","char","",0],["provider_session_id","varchar","UK",1],["provider_payment_id","varchar","",1],["checkout_url","text","",1],["failure_reason","varchar","",1],["paid_at","datetime","",1],["created_at","timestamp","",0],["updated_at","timestamp","",0]],"payment_receipts":[["id","int","PK",0],["payment_id","int","FK,UK",0],["receipt_number","varchar","UK",0],["issued_by","int","FK",0],["issued_at","timestamp","",0]],"payment_webhook_events":[["id","bigint","PK",0],["provider","enum","UK",0],["provider_event_id","varchar","UK",0],["event_type","varchar","",0],["payload","longtext","",0],["received_at","timestamp","",0]],"penalty_events":[["id","int","PK",0],["user_id","int","FK",0],["reservation_id","int","FK",1],["rental_id","int","FK",1],["event_type","varchar","",0],["points","int","",0],["reason","varchar","",0],["status","enum","",0],["expires_at","date","",1],["recorded_by","int","FK",0],["reviewed_by","int","FK",1],["created_at","timestamp","",0],["reviewed_at","datetime","",1]],"permissions":[["id","int","PK",0],["name","varchar","UK",0],["description","varchar","",1]],"pickup_records":[["id","int","PK",0],["rental_id","int","FK,UK",0],["recorded_by","int","FK",0],["picked_up_at","datetime","",0],["starting_mileage","int","",0],["starting_fuel_level","decimal","",1],["condition_notes","text","",1],["customer_acknowledged","tinyint","",0],["created_at","timestamp","",0]],"promo_codes":[["id","int","PK",0],["code","varchar","UK",0],["discount_rule_id","int","FK",0],["max_redemptions","int","",1],["current_redemptions","int","",0],["per_customer_limit","smallint","",0],["is_active","tinyint","",0],["created_at","timestamp","",0]],"refunds":[["id","int","PK",0],["payment_id","int","FK",0],["amount","decimal","",0],["reason","varchar","",0],["method","enum","",0],["recorded_by","int","FK",0],["created_at","timestamp","",0]],"rentals":[["id","int","PK",0],["reservation_id","int","FK,UK",0],["customer_id","int","FK",0],["vehicle_id","int","FK",0],["expected_return_at","datetime","",0],["status","enum","",0],["completed_at","datetime","",1],["created_by","int","FK",0],["created_at","timestamp","",0]],"rental_charges":[["id","int","PK",0],["reservation_id","int","FK",1],["rental_id","int","FK",1],["charge_type","enum","",0],["description","varchar","",1],["quantity","decimal","",0],["unit_price","decimal","",0],["amount","decimal","",0],["created_at","timestamp","",0]],"rental_incidents":[["id","int","PK",0],["rental_id","int","FK",0],["incident_type","enum","",0],["status","enum","",0],["description","text","",0],["reported_by","int","FK",0],["reviewed_by","int","FK",1],["resolution","text","",1],["created_at","timestamp","",0],["updated_at","timestamp","",0]],"rental_status_history":[["id","int","PK",0],["rental_id","int","FK",0],["changed_by","int","FK",1],["old_status","varchar","",1],["new_status","varchar","",0],["reason","varchar","",1],["changed_at","timestamp","",0]],"reservations":[["id","int","PK",0],["reference_number","varchar","UK",0],["customer_id","int","FK",0],["vehicle_id","int","FK",0],["pickup_location_id","int","FK",0],["return_location_id","int","FK",0],["requested_pickup_at","datetime","",0],["requested_return_at","datetime","",0],["base_amount","decimal","",0],["subtotal_before_tax","decimal","",0],["vat_rate","decimal","",0],["vat_amount","decimal","",0],["vat_exempt_amount","decimal","",0],["discount_amount","decimal","",0],["additional_amount","decimal","",0],["total_amount","decimal","",0],["final_total","decimal","",0],["payment_method","enum","",1],["protection_tier","enum","",0],["protection_fee","decimal","",0],["security_deposit_amount","decimal","",0],["security_deposit_status","enum","",0],["purpose","varchar","",1],["status","enum","",0],["rejection_reason","varchar","",1],["approved_by","int","FK",1],["approved_at","datetime","",1],["created_at","timestamp","",0],["updated_at","timestamp","",0],["deleted_at","timestamp","",1],["deleted_by","int","FK",1]],"reservation_cancellation_requests":[["id","int","PK",0],["reservation_id","int","FK",0],["requested_by","int","FK",0],["reason","varchar","",0],["status","enum","",0],["reviewed_by","int","FK",1],["review_reason","varchar","",1],["requested_at","timestamp","",0],["reviewed_at","datetime","",1]],"reservation_discounts":[["id","int","PK",0],["reservation_id","int","FK",0],["discount_rule_id","int","FK",0],["promo_code_id","int","FK",1],["eligibility_verification_id","int","FK",1],["snapshot_rule_name","varchar","",0],["snapshot_calculation_mode","enum","",0],["snapshot_rate","decimal","",0],["computed_discount_amount","decimal","",0],["computed_vat_exemption","decimal","",0],["applied_at","timestamp","",0]],"reservation_status_history":[["id","int","PK",0],["reservation_id","int","FK",0],["changed_by","int","FK",1],["old_status","varchar","",1],["new_status","varchar","",0],["reason","varchar","",1],["changed_at","timestamp","",0]],"return_records":[["id","int","PK",0],["rental_id","int","FK,UK",0],["recorded_by","int","FK",0],["returned_at","datetime","",0],["ending_mileage","int","",0],["ending_fuel_level","decimal","",1],["condition_notes","text","",1],["damage_reported","tinyint","",0],["created_at","timestamp","",0]],"roles":[["id","int","PK",0],["name","varchar","UK",0],["description","varchar","",1],["created_at","timestamp","",0]],"role_permissions":[["role_id","int","PK,FK",0],["permission_id","int","PK,FK",0]],"transmission_types":[["id","tinyint","PK",0],["code","varchar","UK",0],["label","varchar","UK",0]],"users":[["id","int","PK",0],["name","varchar","",0],["email","varchar","UK",0],["password_hash","varchar","",0],["email_verified_at","datetime","",1],["phone_verified_at","datetime","",1],["account_status","enum","",0],["location_id","int","FK",1],["phone","varchar","",1],["address","varchar","",1],["address_id","int","FK",1],["profile_image","text","",1],["preferred_payment_method","enum","",1],["created_at","timestamp","",0],["updated_at","timestamp","",0],["deleted_at","timestamp","",1],["deleted_by","int","FK",1]],"user_roles":[["user_id","int","PK,FK",0],["role_id","int","PK,FK",0],["assigned_by","int","FK",1],["assigned_at","timestamp","",0]],"vehicles":[["id","int","PK",0],["category_id","int","FK",0],["model_id","int","FK",1],["home_location_id","int","FK",0],["current_location_id","int","FK",0],["brand","varchar","",0],["model","varchar","",0],["transmission","enum","",0],["transmission_type_id","tinyint","FK",1],["fuel_type","varchar","",1],["fuel_type_id","tinyint","FK",1],["seats","tinyint","",0],["daily_rate","decimal","",0],["description","text","",1],["image","text","",1],["plate_number","varchar","UK",0],["year","year","",1],["color","varchar","",1],["fuel_capacity_liters","decimal","",0],["daily_mileage_limit","int","",0],["excess_mileage_rate","decimal","",0],["mileage","int","",0],["next_service_mileage","int","",0],["service_interval_km","int","",0],["registration_expiry","date","",1],["insurance_expiry","date","",1],["status","enum","",0],["created_at","timestamp","",0],["updated_at","timestamp","",0],["deleted_at","timestamp","",1],["deleted_by","int","FK",1]],"vehicle_categories":[["id","int","PK",0],["name","varchar","UK",0],["description","varchar","",1],["status","enum","",0],["created_at","timestamp","",0]],"vehicle_inspections":[["id","int","PK",0],["rental_id","int","FK",0],["inspection_type","enum","",0],["inspected_by","int","FK",0],["mileage","int","",0],["fuel_level","decimal","",1],["condition_notes","text","",1],["created_at","timestamp","",0]],"vehicle_makes":[["id","int","PK",0],["name","varchar","UK",0],["country_of_origin","varchar","",1],["status","enum","",0],["created_at","timestamp","",0]],"vehicle_models":[["id","int","PK",0],["make_id","int","FK,UK",0],["category_id","int","FK",0],["name","varchar","UK",0],["default_seats","tinyint","",0],["default_fuel_capacity_liters","decimal","",0],["status","enum","",0],["created_at","timestamp","",0]]},"relations":[{"constraint":"audit_logs_ibfk_1","fromTable":"audit_logs","fromCols":["user_id"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"user_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"auth_tokens_ibfk_1","fromTable":"auth_tokens","fromCols":["user_id"],"toTable":"users","toCols":["id"],"deleteRule":"CASCADE","nullable":false,"label":"user_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"customer_account_standing_ibfk_1","fromTable":"customer_account_standing","fromCols":["user_id"],"toTable":"users","toCols":["id"],"deleteRule":"CASCADE","nullable":false,"label":"user_id","isAudit":false,"parentCard":"one","childCard":"zero-one"},{"constraint":"customer_account_standing_ibfk_2","fromTable":"customer_account_standing","fromCols":["reviewed_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"reviewed_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_cev_user","fromTable":"customer_eligibility_verifications","fromCols":["user_id"],"toTable":"users","toCols":["id"],"deleteRule":"CASCADE","nullable":false,"label":"user_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"fk_cev_verifier","fromTable":"customer_eligibility_verifications","fromCols":["verified_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"verified_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_cp_license_reviewer","fromTable":"customer_profiles","fromCols":["license_reviewed_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"license_reviewed_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_cp_user","fromTable":"customer_profiles","fromCols":["user_id"],"toTable":"users","toCols":["id"],"deleteRule":"CASCADE","nullable":false,"label":"user_id","isAudit":false,"parentCard":"one","childCard":"zero-one"},{"constraint":"damage_reports_ibfk_1","fromTable":"damage_reports","fromCols":["rental_id"],"toTable":"rentals","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"rental_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"damage_reports_ibfk_2","fromTable":"damage_reports","fromCols":["reported_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"reported_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"fk_dr_type","fromTable":"discount_rules","fromCols":["discount_type_id"],"toTable":"discount_types","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"discount_type_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"disputes_ibfk_1","fromTable":"disputes","fromCols":["opened_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"opened_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"disputes_ibfk_2","fromTable":"disputes","fromCols":["reservation_id"],"toTable":"reservations","toCols":["id"],"deleteRule":"RESTRICT","nullable":true,"label":"reservation_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"disputes_ibfk_3","fromTable":"disputes","fromCols":["rental_id"],"toTable":"rentals","toCols":["id"],"deleteRule":"RESTRICT","nullable":true,"label":"rental_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"disputes_ibfk_4","fromTable":"disputes","fromCols":["resolved_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"resolved_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"entity_change_logs_ibfk_1","fromTable":"entity_change_logs","fromCols":["changed_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"changed_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_hc_rule","fromTable":"holiday_calendar","fromCols":["discount_rule_id"],"toTable":"discount_rules","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"discount_rule_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"incident_contact_attempts_ibfk_1","fromTable":"incident_contact_attempts","fromCols":["incident_id"],"toTable":"rental_incidents","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"incident_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"incident_contact_attempts_ibfk_2","fromTable":"incident_contact_attempts","fromCols":["recorded_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"recorded_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"incident_escalations_ibfk_1","fromTable":"incident_escalations","fromCols":["incident_id"],"toTable":"rental_incidents","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"incident_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"incident_escalations_ibfk_2","fromTable":"incident_escalations","fromCols":["referred_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"referred_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"incident_escalations_ibfk_3","fromTable":"incident_escalations","fromCols":["reviewed_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"reviewed_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_locations_address","fromTable":"locations","fromCols":["address_id"],"toTable":"addresses","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"address_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_locations_deleted_by","fromTable":"locations","fromCols":["deleted_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"deleted_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"maintenance_ibfk_1","fromTable":"maintenance","fromCols":["vehicle_id"],"toTable":"vehicles","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"vehicle_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"maintenance_ibfk_2","fromTable":"maintenance","fromCols":["created_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"created_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"notifications_ibfk_1","fromTable":"notifications","fromCols":["user_id"],"toTable":"users","toCols":["id"],"deleteRule":"CASCADE","nullable":false,"label":"user_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"notifications_ibfk_2","fromTable":"notifications","fromCols":["reservation_id"],"toTable":"reservations","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"reservation_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"notifications_ibfk_3","fromTable":"notifications","fromCols":["rental_id"],"toTable":"rentals","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"rental_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"payments_ibfk_1","fromTable":"payments","fromCols":["reservation_id"],"toTable":"reservations","toCols":["id"],"deleteRule":"RESTRICT","nullable":true,"label":"reservation_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"payments_ibfk_2","fromTable":"payments","fromCols":["rental_id"],"toTable":"rentals","toCols":["id"],"deleteRule":"RESTRICT","nullable":true,"label":"rental_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"payments_ibfk_3","fromTable":"payments","fromCols":["recorded_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"recorded_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"payment_adjustments_ibfk_1","fromTable":"payment_adjustments","fromCols":["reservation_id"],"toTable":"reservations","toCols":["id"],"deleteRule":"RESTRICT","nullable":true,"label":"reservation_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"payment_adjustments_ibfk_2","fromTable":"payment_adjustments","fromCols":["rental_id"],"toTable":"rentals","toCols":["id"],"deleteRule":"RESTRICT","nullable":true,"label":"rental_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"payment_adjustments_ibfk_3","fromTable":"payment_adjustments","fromCols":["recorded_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"recorded_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"payment_attempts_ibfk_1","fromTable":"payment_attempts","fromCols":["reservation_id"],"toTable":"reservations","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"reservation_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"payment_receipts_ibfk_1","fromTable":"payment_receipts","fromCols":["payment_id"],"toTable":"payments","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"payment_id","isAudit":false,"parentCard":"one","childCard":"zero-one"},{"constraint":"payment_receipts_ibfk_2","fromTable":"payment_receipts","fromCols":["issued_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"issued_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"penalty_events_ibfk_1","fromTable":"penalty_events","fromCols":["user_id"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"user_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"penalty_events_ibfk_2","fromTable":"penalty_events","fromCols":["reservation_id"],"toTable":"reservations","toCols":["id"],"deleteRule":"RESTRICT","nullable":true,"label":"reservation_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"penalty_events_ibfk_3","fromTable":"penalty_events","fromCols":["rental_id"],"toTable":"rentals","toCols":["id"],"deleteRule":"RESTRICT","nullable":true,"label":"rental_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"penalty_events_ibfk_4","fromTable":"penalty_events","fromCols":["recorded_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"recorded_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"penalty_events_ibfk_5","fromTable":"penalty_events","fromCols":["reviewed_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"reviewed_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"pickup_records_ibfk_1","fromTable":"pickup_records","fromCols":["rental_id"],"toTable":"rentals","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"rental_id","isAudit":false,"parentCard":"one","childCard":"zero-one"},{"constraint":"pickup_records_ibfk_2","fromTable":"pickup_records","fromCols":["recorded_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"recorded_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"fk_pc_rule","fromTable":"promo_codes","fromCols":["discount_rule_id"],"toTable":"discount_rules","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"discount_rule_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"refunds_ibfk_1","fromTable":"refunds","fromCols":["payment_id"],"toTable":"payments","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"payment_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"refunds_ibfk_2","fromTable":"refunds","fromCols":["recorded_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"recorded_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"rentals_ibfk_1","fromTable":"rentals","fromCols":["reservation_id"],"toTable":"reservations","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"reservation_id","isAudit":false,"parentCard":"one","childCard":"zero-one"},{"constraint":"rentals_ibfk_2","fromTable":"rentals","fromCols":["customer_id"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"customer_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"rentals_ibfk_3","fromTable":"rentals","fromCols":["vehicle_id"],"toTable":"vehicles","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"vehicle_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"rentals_ibfk_4","fromTable":"rentals","fromCols":["created_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"created_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"rental_charges_ibfk_1","fromTable":"rental_charges","fromCols":["reservation_id"],"toTable":"reservations","toCols":["id"],"deleteRule":"RESTRICT","nullable":true,"label":"reservation_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"rental_charges_ibfk_2","fromTable":"rental_charges","fromCols":["rental_id"],"toTable":"rentals","toCols":["id"],"deleteRule":"RESTRICT","nullable":true,"label":"rental_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"rental_incidents_ibfk_1","fromTable":"rental_incidents","fromCols":["rental_id"],"toTable":"rentals","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"rental_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"rental_incidents_ibfk_2","fromTable":"rental_incidents","fromCols":["reported_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"reported_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"rental_incidents_ibfk_3","fromTable":"rental_incidents","fromCols":["reviewed_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"reviewed_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"rental_status_history_ibfk_1","fromTable":"rental_status_history","fromCols":["rental_id"],"toTable":"rentals","toCols":["id"],"deleteRule":"CASCADE","nullable":false,"label":"rental_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"rental_status_history_ibfk_2","fromTable":"rental_status_history","fromCols":["changed_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"changed_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_reservations_deleted_by","fromTable":"reservations","fromCols":["deleted_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"deleted_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"reservations_ibfk_1","fromTable":"reservations","fromCols":["customer_id"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"customer_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"reservations_ibfk_2","fromTable":"reservations","fromCols":["vehicle_id"],"toTable":"vehicles","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"vehicle_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"reservations_ibfk_3","fromTable":"reservations","fromCols":["pickup_location_id"],"toTable":"locations","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"pickup_location_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"reservations_ibfk_4","fromTable":"reservations","fromCols":["return_location_id"],"toTable":"locations","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"return_location_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"reservations_ibfk_5","fromTable":"reservations","fromCols":["approved_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"approved_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"reservation_cancellation_requests_ibfk_1","fromTable":"reservation_cancellation_requests","fromCols":["reservation_id"],"toTable":"reservations","toCols":["id"],"deleteRule":"CASCADE","nullable":false,"label":"reservation_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"reservation_cancellation_requests_ibfk_2","fromTable":"reservation_cancellation_requests","fromCols":["requested_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"requested_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"reservation_cancellation_requests_ibfk_3","fromTable":"reservation_cancellation_requests","fromCols":["reviewed_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"reviewed_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_rd_promo","fromTable":"reservation_discounts","fromCols":["promo_code_id"],"toTable":"promo_codes","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"promo_code_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_rd_reservation","fromTable":"reservation_discounts","fromCols":["reservation_id"],"toTable":"reservations","toCols":["id"],"deleteRule":"CASCADE","nullable":false,"label":"reservation_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"fk_rd_rule","fromTable":"reservation_discounts","fromCols":["discount_rule_id"],"toTable":"discount_rules","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"discount_rule_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"fk_rd_verification","fromTable":"reservation_discounts","fromCols":["eligibility_verification_id"],"toTable":"customer_eligibility_verifications","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"eligibility_verification_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"reservation_status_history_ibfk_1","fromTable":"reservation_status_history","fromCols":["reservation_id"],"toTable":"reservations","toCols":["id"],"deleteRule":"CASCADE","nullable":false,"label":"reservation_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"reservation_status_history_ibfk_2","fromTable":"reservation_status_history","fromCols":["changed_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"changed_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"return_records_ibfk_1","fromTable":"return_records","fromCols":["rental_id"],"toTable":"rentals","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"rental_id","isAudit":false,"parentCard":"one","childCard":"zero-one"},{"constraint":"return_records_ibfk_2","fromTable":"return_records","fromCols":["recorded_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"recorded_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"role_permissions_ibfk_1","fromTable":"role_permissions","fromCols":["role_id"],"toTable":"roles","toCols":["id"],"deleteRule":"CASCADE","nullable":false,"label":"role_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"role_permissions_ibfk_2","fromTable":"role_permissions","fromCols":["permission_id"],"toTable":"permissions","toCols":["id"],"deleteRule":"CASCADE","nullable":false,"label":"permission_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"fk_users_address","fromTable":"users","fromCols":["address_id"],"toTable":"addresses","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"address_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_users_deleted_by","fromTable":"users","fromCols":["deleted_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"deleted_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_users_location","fromTable":"users","fromCols":["location_id"],"toTable":"locations","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"location_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"user_roles_ibfk_1","fromTable":"user_roles","fromCols":["user_id"],"toTable":"users","toCols":["id"],"deleteRule":"CASCADE","nullable":false,"label":"user_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"user_roles_ibfk_2","fromTable":"user_roles","fromCols":["role_id"],"toTable":"roles","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"role_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"user_roles_ibfk_3","fromTable":"user_roles","fromCols":["assigned_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"assigned_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_vehicles_current_location","fromTable":"vehicles","fromCols":["current_location_id"],"toTable":"locations","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"current_location_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"fk_vehicles_deleted_by","fromTable":"vehicles","fromCols":["deleted_by"],"toTable":"users","toCols":["id"],"deleteRule":"SET NULL","nullable":true,"label":"deleted_by","isAudit":true,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_vehicles_fuel_type","fromTable":"vehicles","fromCols":["fuel_type_id"],"toTable":"fuel_types","toCols":["id"],"deleteRule":"NO ACTION","nullable":true,"label":"fuel_type_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_vehicles_home_location","fromTable":"vehicles","fromCols":["home_location_id"],"toTable":"locations","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"home_location_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"fk_vehicles_model","fromTable":"vehicles","fromCols":["model_id"],"toTable":"vehicle_models","toCols":["id"],"deleteRule":"NO ACTION","nullable":true,"label":"model_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"fk_vehicles_transmission_type","fromTable":"vehicles","fromCols":["transmission_type_id"],"toTable":"transmission_types","toCols":["id"],"deleteRule":"NO ACTION","nullable":true,"label":"transmission_type_id","isAudit":false,"parentCard":"zero-one","childCard":"zero-many"},{"constraint":"vehicles_ibfk_1","fromTable":"vehicles","fromCols":["category_id"],"toTable":"vehicle_categories","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"category_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"vehicle_inspections_ibfk_1","fromTable":"vehicle_inspections","fromCols":["rental_id"],"toTable":"rentals","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"rental_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"vehicle_inspections_ibfk_2","fromTable":"vehicle_inspections","fromCols":["inspected_by"],"toTable":"users","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"inspected_by","isAudit":true,"parentCard":"one","childCard":"zero-many"},{"constraint":"fk_vm_category","fromTable":"vehicle_models","fromCols":["category_id"],"toTable":"vehicle_categories","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"category_id","isAudit":false,"parentCard":"one","childCard":"zero-many"},{"constraint":"fk_vm_make","fromTable":"vehicle_models","fromCols":["make_id"],"toTable":"vehicle_makes","toCols":["id"],"deleteRule":"RESTRICT","nullable":false,"label":"make_id","isAudit":false,"parentCard":"one","childCard":"zero-one"}],"clusters":[{"id":"identity","title":"1. Identity, Auth & RBAC","accent":"#6366f1","bgTint":"rgba(99, 102, 241, 0.08)","borderTint":"rgba(99, 102, 241, 0.42)","gridArea":"c1","cols":3,"tables":["users","roles","permissions","user_roles","role_permissions","auth_tokens"]},{"id":"customer","title":"2. Customer Profiles, Licensing & Standing","accent":"#06b6d4","bgTint":"rgba(6, 182, 212, 0.08)","borderTint":"rgba(6, 182, 212, 0.42)","gridArea":"c2","cols":2,"tables":["customer_profiles","addresses","customer_eligibility_verifications","customer_account_standing"]},{"id":"pricing","title":"4. Philippine Pricing, Tax & Promotions","accent":"#f59e0b","bgTint":"rgba(245, 158, 11, 0.08)","borderTint":"rgba(245, 158, 11, 0.42)","gridArea":"c4","cols":2,"tables":["discount_types","discount_rules","promo_codes","holiday_calendar","reservation_discounts"]},{"id":"fleet","title":"3. Operating Hubs & Fleet Catalog (3NF)","accent":"#10b981","bgTint":"rgba(16, 185, 129, 0.08)","borderTint":"rgba(16, 185, 129, 0.42)","gridArea":"c3","cols":4,"tables":["locations","vehicles","vehicle_categories","vehicle_makes","vehicle_models","transmission_types","fuel_types","maintenance"]},{"id":"bookings","title":"5. Reservations & Booking Lifecycle","accent":"#a855f7","bgTint":"rgba(168, 85, 247, 0.08)","borderTint":"rgba(168, 85, 247, 0.42)","gridArea":"c5","cols":2,"tables":["reservations","reservation_status_history","reservation_cancellation_requests"]},{"id":"rentals","title":"6. Active Rentals, Turnovers & Inspections","accent":"#14b8a6","bgTint":"rgba(20, 184, 166, 0.08)","borderTint":"rgba(20, 184, 166, 0.42)","gridArea":"c6","cols":3,"tables":["rentals","rental_status_history","pickup_records","return_records","vehicle_inspections","rental_charges"]},{"id":"payments","title":"7. Payments, Receipts & Settlements","accent":"#3b82f6","bgTint":"rgba(59, 130, 246, 0.08)","borderTint":"rgba(59, 130, 246, 0.42)","gridArea":"c7","cols":3,"tables":["payments","payment_attempts","payment_receipts","payment_adjustments","refunds","payment_webhook_events"]},{"id":"risk","title":"8. Risk, Damages, Incidents & Disputes","accent":"#f43f5e","bgTint":"rgba(244, 63, 94, 0.08)","borderTint":"rgba(244, 63, 94, 0.42)","gridArea":"c8","cols":3,"tables":["damage_reports","rental_incidents","incident_contact_attempts","incident_escalations","penalty_events","disputes"]},{"id":"audit","title":"9. Notifications, Audit & Security","accent":"#64748b","bgTint":"rgba(100, 116, 139, 0.08)","borderTint":"rgba(100, 116, 139, 0.50)","dashed":true,"gridArea":"c9","cols":2,"tables":["notifications","audit_logs","entity_change_logs","auth_rate_limits"]}]};
+
+    const tableToCluster = {};
+    for (const c of DATA.clusters) {
+      for (const t of c.tables) tableToCluster[t] = c;
+    }
+
+    const bgLayerEl = document.getElementById("clusters-bg-layer");
+    const gridEl = document.getElementById("clusters-grid");
+    const backSvg = document.getElementById("edges-back-layer");
+    const frontSvg = document.getElementById("edges-front-layer");
+    const stageEl = document.getElementById("stage");
+    const viewportEl = document.getElementById("viewport");
+    const toggleAuditEl = document.getElementById("toggleAudit");
+    const toggleLabelsEl = document.getElementById("toggleLabels");
+    const searchInputEl = document.getElementById("searchInput");
+    const clearSelBtn = document.getElementById("clearSelBtn");
+    const inspectorEl = document.getElementById("inspector");
+    const inspTitleEl = document.getElementById("inspTitle");
+    const inspClusterEl = document.getElementById("inspCluster");
+    const inspBodyEl = document.getElementById("inspBody");
+    const zoomPctEl = document.getElementById("zoomPct");
+
+    let selectedTable = null;
+    let scale = 1;
+    let tx = 0;
+    let ty = 0;
+
+    function svgEl(tag, attrs) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    function renderClusters() {
+      gridEl.innerHTML = "";
+      for (const cluster of DATA.clusters) {
+        const slot = document.createElement("section");
+        slot.className = "cluster-slot";
+        slot.id = "cluster-" + cluster.id;
+        slot.style.gridArea = cluster.gridArea;
+        slot.dataset.clusterId = cluster.id;
+
+        const header = document.createElement("div");
+        header.className = "cluster-header";
+        header.innerHTML = `
+          <div class="cluster-title-wrap">
+            <span class="cluster-dot" style="background:${cluster.accent}"></span>
+            <span class="cluster-title">${cluster.title}</span>
+          </div>
+          <span class="cluster-count" style="background:${cluster.bgTint}; color:${cluster.accent}; border:1px solid ${cluster.borderTint}">
+            ${cluster.tables.length} ${cluster.tables.length === 1 ? "table" : "tables"}
+          </span>
+        `;
+        slot.appendChild(header);
+
+        const tablesWrap = document.createElement("div");
+        tablesWrap.className = "cluster-tables";
+        tablesWrap.style.gridTemplateColumns = `repeat(${cluster.cols}, max-content)`;
+
+        for (const tableName of cluster.tables) {
+          const cols = DATA.tablesMap[tableName] || [];
+          const card = document.createElement("div");
+          card.className = "erd-table";
+          card.id = "tbl-" + tableName;
+          card.dataset.table = tableName;
+
+          const head = document.createElement("div");
+          head.className = "erd-table-head";
+          head.style.borderTop = `3px solid ${cluster.accent}`;
+          head.textContent = tableName;
+          card.appendChild(head);
+
+          const rowsWrap = document.createElement("div");
+          rowsWrap.className = "erd-table-rows";
+
+          for (const [colName, colType, badgeStr, isNull] of cols) {
+            const row = document.createElement("div");
+            row.className = "erd-row";
+            row.id = `row-${tableName}--${colName}`;
+
+            const keyCell = document.createElement("div");
+            keyCell.className = "erd-key-cell";
+            if (badgeStr) {
+              for (const b of badgeStr.split(",")) {
+                const span = document.createElement("span");
+                span.className = "key-badge key-" + b;
+                span.textContent = b;
+                keyCell.appendChild(span);
+              }
+            }
+
+            const typeCell = document.createElement("div");
+            typeCell.className = "erd-type";
+            typeCell.textContent = colType;
+            typeCell.title = colType;
+
+            const nameCell = document.createElement("div");
+            nameCell.className = "erd-col";
+            nameCell.textContent = colName;
+            nameCell.title = colName + (isNull ? " (NULL)" : " (NOT NULL)");
+
+            row.appendChild(keyCell);
+            row.appendChild(typeCell);
+            row.appendChild(nameCell);
+            rowsWrap.appendChild(row);
+          }
+
+          card.appendChild(rowsWrap);
+          card.addEventListener("click", (e) => {
+            e.stopPropagation();
+            selectTable(selectedTable === tableName ? null : tableName);
+          });
+
+          tablesWrap.appendChild(card);
+        }
+
+        slot.appendChild(tablesWrap);
+        gridEl.appendChild(slot);
+      }
+    }
+
+    function getRectInStage(el) {
+      let x = 0, y = 0;
+      let cur = el;
+      while (cur && cur !== stageEl) {
+        x += cur.offsetLeft;
+        y += cur.offsetTop;
+        cur = cur.offsetParent;
+      }
+      return {
+        left: x,
+        top: y,
+        width: el.offsetWidth,
+        height: el.offsetHeight,
+        right: x + el.offsetWidth,
+        bottom: y + el.offsetHeight,
+        cx: x + el.offsetWidth / 2,
+        cy: y + el.offsetHeight / 2,
+      };
+    }
+
+    function syncClusterBackgrounds() {
+      bgLayerEl.innerHTML = "";
+      for (const cluster of DATA.clusters) {
+        const slot = document.getElementById("cluster-" + cluster.id);
+        if (!slot) continue;
+        const r = getRectInStage(slot);
+        const panel = document.createElement("div");
+        panel.className = "cluster-bg-panel" + (cluster.dashed ? " dashed" : "");
+        panel.style.left = r.left + "px";
+        panel.style.top = r.top + "px";
+        panel.style.width = r.width + "px";
+        panel.style.height = r.height + "px";
+        panel.style.backgroundColor = cluster.bgTint;
+        panel.style.borderColor = cluster.borderTint;
+        bgLayerEl.appendChild(panel);
+      }
+    }
+
+    function buildRoundedOrthogonalPath(pts, radius = 8) {
+      const clean = [];
+      for (const p of pts) {
+        const prev = clean[clean.length - 1];
+        if (!prev || Math.hypot(p.x - prev.x, p.y - prev.y) > 0.5) {
+          clean.push(p);
+        }
+      }
+      if (clean.length < 2) return "";
+      let d = `M ${clean[0].x} ${clean[0].y}`;
+      for (let i = 1; i < clean.length - 1; i++) {
+        const p0 = clean[i - 1];
+        const p1 = clean[i];
+        const p2 = clean[i + 1];
+        const v1x = p1.x - p0.x, v1y = p1.y - p0.y;
+        const v2x = p2.x - p1.x, v2y = p2.y - p1.y;
+        const l1 = Math.hypot(v1x, v1y);
+        const l2 = Math.hypot(v2x, v2y);
+        if (l1 < 0.5 || l2 < 0.5) continue;
+        const r = Math.min(radius, l1 / 2, l2 / 2);
+        const ax = p1.x - (v1x / l1) * r;
+        const ay = p1.y - (v1y / l1) * r;
+        const bx = p1.x + (v2x / l2) * r;
+        const by = p1.y + (v2y / l2) * r;
+        d += ` L ${ax} ${ay} Q ${p1.x} ${p1.y} ${bx} ${by}`;
+      }
+      const last = clean[clean.length - 1];
+      d += ` L ${last.x} ${last.y}`;
+      return d;
+    }
+
+    function drawCrowsFoot(parentG, x, y, dir, cardinality, stroke, strokeWidth, opacity) {
+      const attrs = {
+        stroke,
+        "stroke-width": Math.max(1.5, strokeWidth),
+        "stroke-opacity": opacity,
+        "stroke-linecap": "round",
+        fill: "none",
+      };
+
+      if (cardinality === "one") {
+        parentG.appendChild(svgEl("line", { ...attrs, x1: x + dir * 6, y1: y - 5.5, x2: x + dir * 6, y2: y + 5.5 }));
+        parentG.appendChild(svgEl("line", { ...attrs, x1: x + dir * 11, y1: y - 5.5, x2: x + dir * 11, y2: y + 5.5 }));
+      } else if (cardinality === "zero-one") {
+        parentG.appendChild(svgEl("line", { ...attrs, x1: x + dir * 6, y1: y - 5.5, x2: x + dir * 6, y2: y + 5.5 }));
+        parentG.appendChild(svgEl("circle", {
+          ...attrs,
+          cx: x + dir * 13.5,
+          cy: y,
+          r: 3.4,
+          fill: "var(--card)",
+          "fill-opacity": 1,
+        }));
+      } else if (cardinality === "zero-many") {
+        parentG.appendChild(svgEl("line", { ...attrs, x1: x + dir * 11, y1: y, x2: x + dir * 1, y2: y - 6 }));
+        parentG.appendChild(svgEl("line", { ...attrs, x1: x + dir * 11, y1: y, x2: x + dir * 1, y2: y + 6 }));
+        parentG.appendChild(svgEl("circle", {
+          ...attrs,
+          cx: x + dir * 16,
+          cy: y,
+          r: 3.4,
+          fill: "var(--card)",
+          "fill-opacity": 1,
+        }));
+      } else if (cardinality === "one-many") {
+        parentG.appendChild(svgEl("line", { ...attrs, x1: x + dir * 11, y1: y, x2: x + dir * 1, y2: y - 6 }));
+        parentG.appendChild(svgEl("line", { ...attrs, x1: x + dir * 11, y1: y, x2: x + dir * 1, y2: y + 6 }));
+        parentG.appendChild(svgEl("line", { ...attrs, x1: x + dir * 14, y1: y - 5.5, x2: x + dir * 14, y2: y + 5.5 }));
+      }
+    }
+
+    function getColumnY(tableName, colName, fallbackY) {
+      const rowEl = document.getElementById(`row-${tableName}--${colName}`);
+      if (!rowEl) return fallbackY;
+      const r = getRectInStage(rowEl);
+      return r.cy;
+    }
+
+    function drawEdges() {
+      const showAudit = toggleAuditEl.checked;
+      const showLabels = toggleLabelsEl.checked;
+
+      backSvg.innerHTML = "";
+      frontSvg.innerHTML = "";
+
+      const stageW = stageEl.scrollWidth;
+      const stageH = stageEl.scrollHeight;
+      backSvg.setAttribute("width", stageW);
+      backSvg.setAttribute("height", stageH);
+      frontSvg.setAttribute("width", stageW);
+      frontSvg.setAttribute("height", stageH);
+
+      const visibleRelations = DATA.relations.filter((r) => showAudit || !r.isAudit);
+
+      let auditLane = 0;
+      const corridorCount = {};
+
+      function nextLaneOffset(key, step = 9) {
+        const idx = corridorCount[key] || 0;
+        corridorCount[key] = idx + 1;
+        const mag = Math.ceil(idx / 2);
+        const sign = idx % 2 === 1 ? 1 : -1;
+        return idx === 0 ? 0 : sign * mag * step;
+      }
+
+      for (const rel of visibleRelations) {
+        const fromEl = document.getElementById("tbl-" + rel.fromTable);
+        const toEl = document.getElementById("tbl-" + rel.toTable);
+        if (!fromEl || !toEl) continue;
+
+        const r1 = getRectInStage(fromEl);
+        const r2 = getRectInStage(toEl);
+
+        const y1 = getColumnY(rel.fromTable, rel.fromCols[0], r1.cy);
+        const y2 = getColumnY(rel.toTable, rel.toCols[0], r2.cy);
+
+        const crossCluster = tableToCluster[rel.fromTable].id !== tableToCluster[rel.toTable].id;
+        const isHit = selectedTable && (rel.fromTable === selectedTable || rel.toTable === selectedTable);
+        const isDimmed = selectedTable && !isHit;
+
+        let stroke = crossCluster ? "#38bdf8" : "#94a3b8";
+        if (rel.isAudit) stroke = "#64748b";
+        if (isHit) stroke = rel.fromTable === selectedTable ? "#a855f7" : "#10b981";
+
+        const opacity = isDimmed ? 0.08 : isHit ? 0.96 : rel.isAudit ? 0.32 : crossCluster ? 0.65 : 0.78;
+        const strokeWidth = isHit ? 2.4 : rel.isAudit ? 1.2 : 1.65;
+
+        const stub = 24;
+        let x1, x2, dir1, dir2, pts;
+
+        if (rel.isAudit) {
+          dir1 = -1;
+          dir2 = -1;
+          x1 = r1.left;
+          x2 = r2.left;
+          const busX = 14 + (auditLane++ % 18) * 5;
+          pts = [
+            { x: x1, y: y1 },
+            { x: x1 - stub, y: y1 },
+            { x: busX, y: y1 },
+            { x: busX, y: y2 },
+            { x: x2 - stub, y: y2 },
+            { x: x2, y: y2 },
+          ];
+        } else {
+          const gapRight = r2.left - r1.right;
+          const gapLeft = r1.left - r2.right;
+
+          if (gapRight >= 36) {
+            dir1 = 1;
+            dir2 = -1;
+            x1 = r1.right;
+            x2 = r2.left;
+            const midKey = `v-${Math.round((x1 + x2) / 80)}`;
+            const midX = (x1 + x2) / 2 + nextLaneOffset(midKey, 8);
+            pts = [
+              { x: x1, y: y1 },
+              { x: midX, y: y1 },
+              { x: midX, y: y2 },
+              { x: x2, y: y2 },
+            ];
+          } else if (gapLeft >= 36) {
+            dir1 = -1;
+            dir2 = 1;
+            x1 = r1.left;
+            x2 = r2.right;
+            const midKey = `v-${Math.round((x1 + x2) / 80)}`;
+            const midX = (x1 + x2) / 2 + nextLaneOffset(midKey, 8);
+            pts = [
+              { x: x1, y: y1 },
+              { x: midX, y: y1 },
+              { x: midX, y: y2 },
+              { x: x2, y: y2 },
+            ];
+          } else {
+            const useRight = r1.cx >= r2.cx;
+            if (useRight) {
+              dir1 = 1;
+              dir2 = 1;
+              x1 = r1.right;
+              x2 = r2.right;
+              const laneKey = `vr-${Math.round(Math.max(x1, x2) / 80)}`;
+              const busX = Math.max(x1, x2) + stub + 10 + Math.abs(nextLaneOffset(laneKey, 8));
+              pts = [
+                { x: x1, y: y1 },
+                { x: busX, y: y1 },
+                { x: busX, y: y2 },
+                { x: x2, y: y2 },
+              ];
+            } else {
+              dir1 = -1;
+              dir2 = -1;
+              x1 = r1.left;
+              x2 = r2.left;
+              const laneKey = `vl-${Math.round(Math.min(x1, x2) / 80)}`;
+              const busX = Math.min(x1, x2) - stub - 10 - Math.abs(nextLaneOffset(laneKey, 8));
+              pts = [
+                { x: x1, y: y1 },
+                { x: busX, y: y1 },
+                { x: busX, y: y2 },
+                { x: x2, y: y2 },
+              ];
+            }
+          }
+        }
+
+        const targetSvg = isHit ? frontSvg : backSvg;
+        const g = svgEl("g", {});
+
+        const pathD = buildRoundedOrthogonalPath(pts, 7);
+        const path = svgEl("path", {
+          class: "fk-path",
+          d: pathD,
+          stroke,
+          "stroke-width": strokeWidth,
+          "stroke-opacity": opacity,
+        });
+        if (rel.isAudit) path.setAttribute("stroke-dasharray", "5 4");
+        g.appendChild(path);
+        targetSvg.appendChild(g);
+
+        const markerG = svgEl("g", {});
+        drawCrowsFoot(markerG, x1, y1, dir1, rel.childCard, stroke, strokeWidth, opacity);
+        drawCrowsFoot(markerG, x2, y2, dir2, rel.parentCard, stroke, strokeWidth, opacity);
+        frontSvg.appendChild(markerG);
+
+        if (isHit || (showLabels && !rel.isAudit)) {
+          const midIdx = Math.floor(pts.length / 2);
+          const pA = pts[midIdx - 1];
+          const pB = pts[midIdx];
+          const mx = (pA.x + pB.x) / 2;
+          const my = (pA.y + pB.y) / 2;
+          const cardSymbol =
+            (rel.parentCard === "one" ? "1" : "0..1") +
+            ":" +
+            (rel.childCard === "zero-one" ? "0..1" : rel.childCard === "one-many" ? "1..N" : "0..N");
+          const textStr = `${rel.label} (${cardSymbol})`;
+          const estW = textStr.length * 7.2 + 12;
+
+          const labelG = svgEl("g", {});
+          labelG.appendChild(
+            svgEl("rect", {
+              class: "fk-label-bg",
+              x: mx - estW / 2,
+              y: my - 10,
+              width: estW,
+              height: 20,
+              opacity: isHit ? 0.96 : 0.88,
+            })
+          );
+          const text = svgEl("text", {
+            class: "fk-label-text",
+            x: mx,
+            y: my + 4,
+            "text-anchor": "middle",
+          });
+          text.textContent = textStr;
+          labelG.appendChild(text);
+          frontSvg.appendChild(labelG);
+        }
+      }
+    }
+
+    function selectTable(tableName) {
+      selectedTable = tableName;
+      const showAudit = toggleAuditEl.checked;
+      const neighbors = new Set();
+
+      if (tableName) {
+        const outgoing = [];
+        const incoming = [];
+        for (const r of DATA.relations) {
+          if (!showAudit && r.isAudit) continue;
+          if (r.fromTable === tableName) {
+            neighbors.add(r.toTable);
+            outgoing.push(r);
+          }
+          if (r.toTable === tableName) {
+            neighbors.add(r.fromTable);
+            incoming.push(r);
+          }
+        }
+
+        clearSelBtn.classList.remove("hidden");
+        inspectorEl.classList.remove("hidden");
+        const c = tableToCluster[tableName];
+        inspTitleEl.textContent = tableName;
+        inspClusterEl.textContent = c.title;
+        inspClusterEl.style.background = c.bgTint;
+        inspClusterEl.style.color = c.accent;
+        inspClusterEl.style.border = "1px solid " + c.borderTint;
+
+        const lines = [];
+        if (outgoing.length) {
+          lines.push("<div class=\"insp-sec\">Outgoing FKs (" + outgoing.length + "):</div>");
+          for (const r of outgoing) {
+            lines.push(`<div class="insp-mono">- ${r.label} -> <span style="color:#a855f7">${r.toTable}</span> (${r.deleteRule})</div>`);
+          }
+        }
+        if (incoming.length) {
+          lines.push("<div class=\"insp-sec\">Referenced By (" + incoming.length + "):</div>");
+          for (const r of incoming) {
+            lines.push(`<div class="insp-mono">- <span style="color:#10b981">${r.fromTable}</span>.${r.label} (${r.deleteRule})</div>`);
+          }
+        }
+        if (!outgoing.length && !incoming.length) {
+          lines.push("<div>Standalone table - no foreign key relationships.</div>");
+        }
+        inspBodyEl.innerHTML = lines.join("");
+      } else {
+        clearSelBtn.classList.add("hidden");
+        inspectorEl.classList.add("hidden");
+      }
+
+      document.querySelectorAll(".erd-table").forEach((el) => {
+        const name = el.dataset.table;
+        el.classList.remove("is-selected", "is-neighbor", "is-dimmed");
+        if (!tableName) return;
+        if (name === tableName) el.classList.add("is-selected");
+        else if (neighbors.has(name)) el.classList.add("is-neighbor");
+        else el.classList.add("is-dimmed");
+      });
+
+      drawEdges();
+    }
+
+    function applyTransform() {
+      stageEl.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+      zoomPctEl.textContent = Math.round(scale * 100) + "%";
+    }
+
+    function fitToScreen() {
+      const vw = viewportEl.clientWidth;
+      const vh = viewportEl.clientHeight;
+      const sw = stageEl.scrollWidth;
+      const sh = stageEl.scrollHeight;
+      if (!sw || !sh) return;
+      scale = Math.min((vw - 32) / sw, (vh - 32) / sh, 1);
+      tx = (vw - sw * scale) / 2;
+      ty = (vh - sh * scale) / 2;
+      applyTransform();
+    }
+
+    let dragging = false;
+    let startX = 0, startY = 0;
+
+    viewportEl.addEventListener("mousedown", (e) => {
+      if (e.target.closest(".erd-table")) return;
+      dragging = true;
+      startX = e.clientX - tx;
+      startY = e.clientY - ty;
+      viewportEl.classList.add("grabbing");
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      tx = e.clientX - startX;
+      ty = e.clientY - startY;
+      applyTransform();
+    });
+
+    window.addEventListener("mouseup", () => {
+      dragging = false;
+      viewportEl.classList.remove("grabbing");
+    });
+
+    viewportEl.addEventListener("click", (e) => {
+      if (!e.target.closest(".erd-table") && selectedTable) {
+        selectTable(null);
+      }
+    });
+
+    viewportEl.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = viewportEl.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      const nextScale = Math.max(0.12, Math.min(2.2, scale * factor));
+      tx = mx - ((mx - tx) / scale) * nextScale;
+      ty = my - ((my - ty) / scale) * nextScale;
+      scale = nextScale;
+      applyTransform();
+    }, { passive: false });
+
+    document.getElementById("zoomInBtn").addEventListener("click", () => {
+      scale = Math.min(2.2, scale * 1.18);
+      applyTransform();
+    });
+    document.getElementById("zoomOutBtn").addEventListener("click", () => {
+      scale = Math.max(0.12, scale / 1.18);
+      applyTransform();
+    });
+    document.getElementById("fitBtn").addEventListener("click", fitToScreen);
+    document.getElementById("themeToggleBtn").addEventListener("click", (e) => {
+      const isDark = document.body.classList.contains("theme-dark");
+      document.body.classList.toggle("theme-dark", !isDark);
+      document.body.classList.toggle("theme-light", isDark);
+      e.currentTarget.textContent = isDark ? "Dark Mode" : "Light Mode";
+    });
+    clearSelBtn.addEventListener("click", () => selectTable(null));
+    toggleAuditEl.addEventListener("change", () => selectTable(selectedTable));
+    toggleLabelsEl.addEventListener("change", drawEdges);
+
+    searchInputEl.addEventListener("input", (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) {
+        selectTable(null);
+        return;
+      }
+      const match = Object.keys(DATA.tablesMap).find((t) => t.toLowerCase().includes(q));
+      if (match) {
+        selectTable(match);
+        const el = document.getElementById("tbl-" + match);
+        if (el) {
+          const r = getRectInStage(el);
+          const vw = viewportEl.clientWidth;
+          const vh = viewportEl.clientHeight;
+          scale = Math.max(scale, 0.72);
+          tx = vw / 2 - r.cx * scale;
+          ty = vh / 2 - r.cy * scale;
+          applyTransform();
+        }
+      }
+    });
+
+    function layoutAll() {
+      syncClusterBackgrounds();
+      drawEdges();
+    }
+
+    renderClusters();
+    requestAnimationFrame(() => {
+      layoutAll();
+      fitToScreen();
+    });
+    window.addEventListener("resize", layoutAll);
+  </script>
+</body>
+</html>
